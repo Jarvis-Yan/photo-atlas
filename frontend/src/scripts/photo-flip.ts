@@ -9,7 +9,7 @@ export function photoFacts(photo:Photo){
  const entries=Object.entries(photo.exif||{}).filter(([key,value])=>labels[key]&&value);
  return entries.length?`<dl class="flip-exif">${entries.map(([key,value])=>`<div><dt>${labels[key]}</dt><dd>${escaped(value)}</dd></div>`).join('')}</dl>`:'';
 }
-export function flipMarkup(photo:Photo,index:number,image:string){
+export function flipMarkup(photo:Pick<Photo,'title'|'geo'|'captured'|'caption'|'tags'|'download'>,index:number,image:string){
  const title=escaped(photo.title),facts=[photo.geo?.label,photo.captured?.value].filter(Boolean).map(escaped).join(' · ');
  return `<div class="photo-flip" data-flipped="false"><div class="flip-rotor"><button type="button" class="photo-card flip-face flip-front" aria-label="翻看${title}的信息" aria-expanded="false"><figure>${image}</figure><span class="flip-glare" aria-hidden="true"></span></button><section class="flip-face flip-back" tabindex="0" aria-label="${title}的信息" aria-hidden="true" inert><div class="flip-frost" aria-hidden="true"><img alt="" decoding="async"/></div><span class="flip-glare" aria-hidden="true"></span><div class="flip-copy"><h3>${title}</h3>${facts?`<p>${facts}</p>`:''}${photo.caption?`<p class="flip-description">${escaped(photo.caption)}</p>`:''}${photo.tags.length?`<p class="flip-tags">${photo.tags.slice(0,3).map(escaped).join(' · ')}</p>`:''}</div><div class="flip-actions"><button type="button" class="flip-view" data-photo-index="${index}">查看大图 ↗</button>${photo.download?`<a class="flip-view flip-save" href="${escaped(photo.download)}" download aria-label="保存${title}原尺寸带水印 JPEG">保存原图 ↓</a>`:''}</div></section></div></div>`;
 }

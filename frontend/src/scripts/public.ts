@@ -1,3 +1,4 @@
+import {startTravelWall} from './travel-wall';
 import {flipMarkup,photoFacts} from './photo-flip';
 import {homeCollection,collectionFilter,type CollectionState} from './home-collection';
 import {albumFacts,contactDestination} from './collection-details';
@@ -71,6 +72,8 @@ async function start(){
   document.querySelector('[data-site-description]')?.replaceChildren(document.createTextNode(settings.description));
   document.querySelector('[data-copyright]')?.replaceChildren(document.createTextNode(settings.copyright));
   if(page==='home'){
+   const wall=document.querySelector<HTMLElement>('.travel-wall');
+   if(wall)startTravelWall(wall,catalog.photos);
    const grid=document.getElementById('photo-grid')!;
    const cover=document.getElementById('featured-cover');
    if(cover)circularFeatured(cover,catalog.photos,index=>openViewer(index,catalog.photos));

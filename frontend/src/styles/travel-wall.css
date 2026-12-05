@@ -16,7 +16,8 @@ body[data-page="home"]:has(.travel-wall.is-live) .site-shell {
 body[data-page="home"] #public-main:has(.travel-wall.is-live) { min-height:0; margin-block:0; padding-block:0; }
 .travel-wall.is-live { height:100%; overflow:clip; }
 .wall-card .photo-flip { touch-action:none; }
-.wall-card { position:absolute; }
+.wall-card { position:absolute; pointer-events:none; }
+.wall-card .flip-face:not([inert]) { pointer-events:auto; }
 .wall-card .flip-front figure { width:100%; height:100%; }
 /* The wall already projects the native photograph bounds onto both faces. */
 .wall-card .photo-flip .flip-front img { display:block; width:100%; height:100%; aspect-ratio:auto; object-fit:contain; transform:none; }

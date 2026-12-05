@@ -57,7 +57,7 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
     camera.z+=backgroundTravel;
     backgroundTravel=0;
   }
-  let flight: {start:Camera; started:number} | null = null;
+  let flight: {start:Camera; planeZ:number; started:number} | null = null;
   let highRes:HTMLImageElement|null = null;
   let vx = 0, vy = 0;
   let width = 1, height = 1, unit = 1;
@@ -114,13 +114,18 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
     const centerOffset=clamp(innerHeight/2-top-height/2,-height*.07,height*.07);
     return {x:p.x,y:p.y-centerOffset*distance/unit,z:p.z-distance};
   }
+  function startFlight(destination:Camera,planeZ:number) {
+    target=destination;
+    flight={start:{...camera},planeZ,started:performance.now()};
+    vx=vy=0;
+    wake();
+  }
   function focus(p:Print) {
     if(!p) return;
     resumeBackgroundCamera();
     card.select(links[p.index],photos[p.index]);
-    selected=p; vx=vy=0;
-    target=focusTarget(p);
-    flight={start:{...camera},started:performance.now()};
+    selected=p;
+    startFlight(focusTarget(p),p.z);
     title.textContent=links[p.index].textContent?.trim() || '';
     highRes=new Image(); highRes.decoding='async';
     highRes.onload=wake;
@@ -128,18 +133,27 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
     canvas.focus({preventScroll:true});
     wake();
   }
-  function unfocus(flyPast=false) {
-    if(!selected)return;
+  function unfocus() {
+    if(!selected && !flight)return;
     resumeBackgroundCamera();
     card.clear();
     title.textContent='';
     target={...camera};
-    if(flyPast && !reduce.matches){
-      // Continue from the visible background and coast through the inspected depth.
-      target.z+=clamp(selected.z+near-camera.z,.32,1)+layerGap;
-    }
     selected=null; flight=null; highRes=null; vx=vy=0;
     canvas.focus({preventScroll:true}); wake();
+  }
+  function flyToBlank(point:Point) {
+    const sceneZ=camera.z+backgroundTravel;
+    const travel=layerGap+clamp(selected ? selected.z+near-sceneZ : layerGap,.32,1);
+    // Put an imaginary print on the clicked ray, one viewing distance beyond arrival.
+    const viewingDistance=selected ? selected.z-focusTarget(selected).z : layerGap/2;
+    const depth=travel+viewingDistance;
+    unfocus();
+    startFlight({
+      x:camera.x+(point.x-width/2)*depth/unit,
+      y:camera.y+(point.y-height/2)*depth/unit,
+      z:sceneZ+travel
+    },sceneZ+depth);
   }
   function draw() {
     if (!ctx) return;
@@ -194,7 +208,7 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
     frame=0;
     const dt=previousTime? Math.min(.05,(now-previousTime)/1000) : 1/60;
     previousTime=now;
-    if(!selected) {
+    if(!selected && !flight) {
       if(!pointers.size) {
         const damping=2.38;
         const friction=Math.exp(-damping*dt);
@@ -205,10 +219,10 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
       if(!reduce.matches && !pointers.size)target.z+=dt*cruiseSpeed;
     }
     if(selected && !reduce.matches)backgroundTravel+=dt*cruiseSpeed;
-    if(flight && selected){
+    if(flight){
       const phase=reduce.matches ? 1 : clamp((now-flight.started)/1170,0,1);
       const progress=phase*phase*(3-2*phase);
-      const depthStart=selected.z-flight.start.z, depthEnd=selected.z-target.z;
+      const depthStart=flight.planeZ-flight.start.z, depthEnd=flight.planeZ-target.z;
       // Interpolate projected size and center. A linear camera move would accelerate
       // near the picture and give distant prints a different timing curve.
       const t=depthStart>near ? progress*depthStart/mix(depthEnd,depthStart,progress) : progress;
@@ -242,7 +256,7 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
     return {x:e.clientX-rect.left,y:e.clientY-rect.top};
   }
   function zoom(delta:number) {
-    if(selected)unfocus();
+    unfocus();
     target.z+=delta;
     wake();
   }
@@ -284,7 +298,7 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
       // The selected card owns the horizontal flip, the wall owns horizontal panning.
       if(fromCard)return;
     }
-    if(selected)unfocus();
+    unfocus();
     dragged=true;
     canvas.classList.add('is-dragging');
     const dx=-(pos.x-prev.x)/unit,dy=e.pointerType==='touch'?0:-(pos.y-prev.y)/unit;
@@ -300,8 +314,9 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
     canvas.classList.remove('is-dragging');
     if(e.type!=='pointerup'||reduce.matches||performance.now()-lastMove>100)vx=vy=0;
     if(!fromCard&&!dragged&&e.type==='pointerup'){
-      const p=hitAt(local(e));
-      if(!p)unfocus(true);
+      const point=local(e);
+      const p=hitAt(point);
+      if(!p)flyToBlank(point);
       else if(!isSelected(p))focus(p);
     }
     wake();
@@ -313,7 +328,7 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
   function wheel(e:WheelEvent) {
     e.preventDefault();
     if(e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)){
-      if(selected)unfocus();
+      unfocus();
       target.x+=(e.deltaX||e.deltaY)/unit;wake();
     }else {
       const amount = e.deltaY * (e.deltaMode===1 ? 16 : e.deltaMode===2 ? height : 1);
@@ -325,7 +340,7 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
   canvas.addEventListener('keydown',e=>{
     const axes:Record<string,Point>={ArrowLeft:{x:-1,y:0},ArrowRight:{x:1,y:0},ArrowUp:{x:0,y:-1},ArrowDown:{x:0,y:1}};
     if(axes[e.key]){
-      e.preventDefault();if(selected)unfocus();
+      e.preventDefault();unfocus();
       target.x+=axes[e.key].x*220;target.y+=axes[e.key].y*170;wake();
     }else if(e.key==='Enter'||e.key===' '){
       e.preventDefault();if(selected)unfocus();else {
@@ -339,7 +354,7 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
       }
     }
   });
-  root.addEventListener('keydown',e=>{if(e.key==='Escape'&&selected){e.preventDefault();unfocus();}});
+  root.addEventListener('keydown',e=>{if(e.key==='Escape'&&(selected||flight)){e.preventDefault();unfocus();}});
   links.forEach((link,i)=>{
     link.addEventListener('focus',()=>focus(closestInstance(i)));
   });

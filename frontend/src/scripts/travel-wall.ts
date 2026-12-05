@@ -6,6 +6,7 @@ import type {Photo} from './api';
 type Camera = {x:number; y:number; z:number};
 type Print = Camera & {index:number; w:number; h:number};
 type Hit = {print:Print; x:number; y:number; w:number; h:number};
+type FlightKind = 'focus'|'blank'|'touch-blank';
 type Point = {x:number; y:number};
 const cellWidth = 795;
 const cellHeight = 605;
@@ -51,6 +52,7 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
   let target = {...camera};
   let selected:Print|null = null;
   const cruiseSpeed = .058;
+  const depthGlideDamping = 1.4;
   // Only the background accumulates this extra travel while a photo is selected.
   let backgroundTravel = 0;
   function resumeBackgroundCamera() {
@@ -58,9 +60,9 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
     backgroundTravel=0;
   }
   let departing: {source:Print; plane:Print; image:HTMLImageElement|null} | null = null;
-  let flight: {start:Camera; planeZ:number; started:number; blank:boolean} | null = null;
+  let flight: {start:Camera; planeZ:number; started:number; kind:FlightKind} | null = null;
   let highRes:HTMLImageElement|null = null;
-  let vx = 0, vy = 0;
+  let vx = 0, vy = 0, vz = 0;
   let width = 1, height = 1, unit = 1;
   let visible = true, frame = 0, previousTime = 0;
   let hits:Hit[] = [];
@@ -117,10 +119,10 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
     const distance=Math.max(unit*p.w/(width*.87),unit*p.h/availableHeight,near+.025);
     return {x:p.x,y:p.y-focusCenterOffset()*distance/unit,z:p.z-distance};
   }
-  function startFlight(destination:Camera,planeZ:number,blank=false) {
+  function startFlight(destination:Camera,planeZ:number,kind:FlightKind='focus') {
     target=destination;
-    flight={start:{...camera},planeZ,started:performance.now(),blank};
-    vx=vy=0;
+    flight={start:{...camera},planeZ,started:performance.now(),kind};
+    vx=vy=vz=0;
     wake();
   }
   function focus(p:Print) {
@@ -146,7 +148,7 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
     selected=null; flight=null; highRes=null; vx=vy=0;
     canvas.focus({preventScroll:true}); wake();
   }
-  function flyToBlank(point:Point) {
+  function flyToBlank(point:Point,touch:boolean) {
     const sceneZ=camera.z+backgroundTravel;
     // The imaginary print grows sevenfold as the camera crosses at least two layers.
     const travel=layerGap+Math.max(layerGap,selected ? selected.z+near-sceneZ : 0);
@@ -158,7 +160,7 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
       x:camera.x+(point.x-width/2)*depth/unit,
       y:camera.y+((point.y-height/2)*depth-focusCenterOffset()*(depth-travel))/unit,
       z:sceneZ+travel
-    },sceneZ+depth,true);
+    },sceneZ+depth,touch ? 'touch-blank' : 'blank');
   }
   function draw() {
     if (!ctx) return;
@@ -224,15 +226,23 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
         const travel=(1-friction)/damping;
         target.x+=vx*travel; target.y+=vy*travel;
         vx*=friction;vy*=friction;
+        if(vz){
+          const decay=Math.exp(-depthGlideDamping*dt);
+          target.z+=vz*(1-decay)/depthGlideDamping;
+          vz*=decay;
+          if(Math.abs(vz)<.002)vz=0;
+        }
       }
       if(!reduce.matches && !pointers.size)target.z+=dt*cruiseSpeed;
     }
     if(selected && !reduce.matches)backgroundTravel+=dt*cruiseSpeed;
     if(flight){
-      const phase=reduce.matches ? 1 : clamp((now-flight.started)/(flight.blank ? 1390 : 1170),0,1);
+      const touchPass=flight.kind==='touch-blank', mousePass=flight.kind==='blank';
+      const duration=touchPass ? 1120 : mousePass ? 1390 : 1170;
+      const phase=reduce.matches ? 1 : clamp((now-flight.started)/duration,0,1);
       // Ease the on-screen displacement into and out of the pass, independent of depth.
-      const u=flight.blank ? phase**1.17 : phase;
-      const progress=flight.blank ? u*u*u*(10-15*u+6*u*u) : u*u*(3-2*u);
+      const u=touchPass ? phase**.94 : mousePass ? phase**1.17 : phase;
+      const progress=mousePass ? u*u*u*(10-15*u+6*u*u) : u*u*(3-2*u);
       const depthStart=flight.planeZ-flight.start.z, depthEnd=flight.planeZ-target.z;
       // Interpolate projected size and center. A linear camera move would accelerate
       // near the picture and give distant prints a different timing curve.
@@ -244,7 +254,10 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
     }else{
       const rate=pointers.size ? 4.55 : 5.5;
       const t=reduce.matches ? 1 : 1-Math.exp(-rate*dt);
-      camera.x=mix(camera.x,target.x,t);camera.y=mix(camera.y,target.y,t);camera.z=mix(camera.z,target.z,t);
+      camera.x=mix(camera.x,target.x,t);camera.y=mix(camera.y,target.y,t);
+      const followingSwipe=touchAxis==='depth' && (pointers.size>0 || vz!==0);
+      const zBlend=followingSwipe && !reduce.matches ? 1-Math.exp(-19*dt) : t;
+      camera.z=mix(camera.z,target.z,zBlend);
     }
     const unsettled=Math.abs(camera.x-target.x)+Math.abs(camera.y-target.y)+100*Math.abs(camera.z-target.z)>.028;
     draw();
@@ -282,6 +295,7 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
     const rear=element.closest<HTMLElement>('.flip-back');
     if(cardTouch && (element.closest('.flip-actions') || (rear && rear.scrollHeight>rear.clientHeight+1)))return;
     const pos=local(e);
+    if(!pointers.size && vz){target.z=camera.z;vz=0;}
     if(!pointers.size){initial=pos;dragged=false;touchAxis=null;pinched=false;fromCard=cardTouch;lastMove=performance.now();vx=vy=0;}
     pointers.set(e.pointerId,pos);
     if(pointers.size>1){
@@ -295,7 +309,7 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
     hover=pos;
     if(!prev){wake();return;}
     const gap=pairDistance();pointers.set(e.pointerId,pos);
-    if(gap>0){zoom(Math.log(Math.max(1,pairDistance())/gap)*1.35);dragged=true;return;}
+    if(gap>0){vz=0;zoom(Math.log(Math.max(1,pairDistance())/gap)*1.35);dragged=true;return;}
     if(pinched)return;
     if(!dragged&&Math.hypot(pos.x-initial.x,pos.y-initial.y)<5)return;
     if(e.pointerType==='touch'){
@@ -303,7 +317,12 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
       if(touchAxis==='depth'){
         if(!dragged)canvas.setPointerCapture(e.pointerId);
         dragged=true;
-        zoom((prev.y-pos.y)*2/height);
+        const delta=(prev.y-pos.y)*2/height;
+        const dt=clamp((e.timeStamp-lastMove)/1000,.008,.08);
+        zoom(delta);
+        // Keep the glide bounded even when the last touch sample is very small or very fast.
+        vz=mix(vz,clamp(delta/dt*.4,-.64,.64),1-Math.exp(-22*dt));
+        lastMove=e.timeStamp;
         return;
       }
       // The selected card owns the horizontal flip, the wall owns horizontal panning.
@@ -323,11 +342,11 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
     if(!pointers.delete(e.pointerId))return;
     if(pointers.size)return;
     canvas.classList.remove('is-dragging');
-    if(e.type!=='pointerup'||reduce.matches||performance.now()-lastMove>100)vx=vy=0;
+    if(e.type!=='pointerup'||reduce.matches||e.timeStamp-lastMove>100)vx=vy=vz=0;
     if(!fromCard&&!dragged&&e.type==='pointerup'){
       const point=local(e);
       const p=hitAt(point);
-      if(!p)flyToBlank(point);
+      if(!p)flyToBlank(point,e.pointerType==='touch');
       else if(!isSelected(p))focus(p);
     }
     wake();
@@ -337,7 +356,7 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
   canvas.addEventListener('lostpointercapture',release);
   canvas.addEventListener('pointerleave',()=>{hover=null;wake();});
   function wheel(e:WheelEvent) {
-    e.preventDefault();
+    e.preventDefault();vz=0;
     if(e.shiftKey||Math.abs(e.deltaX)>Math.abs(e.deltaY)){
       unfocus();
       target.x+=(e.deltaX||e.deltaY)/unit;wake();
@@ -351,7 +370,7 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
   canvas.addEventListener('keydown',e=>{
     const axes:Record<string,Point>={ArrowLeft:{x:-1,y:0},ArrowRight:{x:1,y:0},ArrowUp:{x:0,y:-1},ArrowDown:{x:0,y:1}};
     if(axes[e.key]){
-      e.preventDefault();unfocus();
+      e.preventDefault();vz=0;unfocus();
       target.x+=axes[e.key].x*220;target.y+=axes[e.key].y*170;wake();
     }else if(e.key==='Enter'||e.key===' '){
       e.preventDefault();if(selected)unfocus();else {
@@ -369,7 +388,7 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
   links.forEach((link,i)=>{
     link.addEventListener('focus',()=>focus(closestInstance(i)));
   });
-  reduce.addEventListener('change',()=>{vx=vy=0;wake();});
+  reduce.addEventListener('change',()=>{vx=vy=vz=0;wake();});
   canvas.hidden=false;root.classList.add('is-live');
   // The canvas has its own keyboard navigation. The full list stays available to screen readers.
   links.forEach(link=>{link.tabIndex=-1;});

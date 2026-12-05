@@ -57,7 +57,8 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
     camera.z+=backgroundTravel;
     backgroundTravel=0;
   }
-  let flight: {start:Camera; planeZ:number; started:number} | null = null;
+  let departing: {source:Print; plane:Print; image:HTMLImageElement|null} | null = null;
+  let flight: {start:Camera; planeZ:number; started:number; blank:boolean} | null = null;
   let highRes:HTMLImageElement|null = null;
   let vx = 0, vy = 0;
   let width = 1, height = 1, unit = 1;
@@ -107,22 +108,25 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
     }
     return best!;
   }
+  function focusCenterOffset() {
+    const top=canvas.getBoundingClientRect().top;
+    return clamp(innerHeight/2-top-height/2,-height*.07,height*.07);
+  }
   function focusTarget(p:Print):Camera {
     const availableHeight = Math.min(height*.84,innerHeight*.75);
     const distance=Math.max(unit*p.w/(width*.87),unit*p.h/availableHeight,near+.025);
-    const top=canvas.getBoundingClientRect().top;
-    const centerOffset=clamp(innerHeight/2-top-height/2,-height*.07,height*.07);
-    return {x:p.x,y:p.y-centerOffset*distance/unit,z:p.z-distance};
+    return {x:p.x,y:p.y-focusCenterOffset()*distance/unit,z:p.z-distance};
   }
-  function startFlight(destination:Camera,planeZ:number) {
+  function startFlight(destination:Camera,planeZ:number,blank=false) {
     target=destination;
-    flight={start:{...camera},planeZ,started:performance.now()};
+    flight={start:{...camera},planeZ,started:performance.now(),blank};
     vx=vy=0;
     wake();
   }
   function focus(p:Print) {
     if(!p) return;
     resumeBackgroundCamera();
+    departing=null;
     card.select(links[p.index],photos[p.index]);
     selected=p;
     startFlight(focusTarget(p),p.z);
@@ -144,21 +148,23 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
   }
   function flyToBlank(point:Point) {
     const sceneZ=camera.z+backgroundTravel;
-    const travel=layerGap+clamp(selected ? selected.z+near-sceneZ : layerGap,.32,1);
-    // Put an imaginary print on the clicked ray, one viewing distance beyond arrival.
-    const viewingDistance=selected ? selected.z-focusTarget(selected).z : layerGap/2;
-    const depth=travel+viewingDistance;
+    // The imaginary print grows sevenfold as the camera crosses at least two layers.
+    const travel=layerGap+Math.max(layerGap,selected ? selected.z+near-sceneZ : 0);
+    const depth=travel*7/6;
+    // The wall has drifted behind the held card. Release it at its displayed depth.
+    if(selected)departing={source:selected,plane:{...selected,z:selected.z+backgroundTravel},image:highRes};
     unfocus();
     startFlight({
       x:camera.x+(point.x-width/2)*depth/unit,
-      y:camera.y+(point.y-height/2)*depth/unit,
+      y:camera.y+((point.y-height/2)*depth-focusCenterOffset()*(depth-travel))/unit,
       z:sceneZ+travel
-    },sceneZ+depth);
+    },sceneZ+depth,true);
   }
   function draw() {
     if (!ctx) return;
     const batch:Print[]=[];
     const sceneZ=camera.z+backgroundTravel;
+    if(departing && departing.plane.z-sceneZ<near)departing=null;
     const first=Math.floor((sceneZ+near-.85)/layerGap)-1;
     const last=Math.ceil((sceneZ+far-.85)/layerGap)+1;
     for(let l=first;l<=last;l++) {
@@ -169,9 +175,11 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
       for(let y=Math.floor((camera.y-spanY)/cellHeight);y<=Math.ceil((camera.y+spanY)/cellHeight);y++)
         for(let x=Math.floor((camera.x-spanX)/cellWidth);x<=Math.ceil((camera.x+spanX)/cellWidth);x++){
           const p=printAt(x,y,l);
+          if(departing && p.x===departing.source.x && p.y===departing.source.y && p.z===departing.source.z)continue;
           if(p.z-sceneZ>=near && p.z-sceneZ<=far && !isSelected(p))batch.push(p);
         }
     }
+    if(departing)batch.push(departing.plane);
     if(selected && selected.z-camera.z>=near && selected.z-camera.z<=far)batch.push(selected);
     // Once the flight has nearly settled, keep the inspected photograph unobstructed.
     const inFocus = selected && Math.abs(camera.z-target.z)<.045 && Math.hypot(camera.x-target.x,camera.y-target.y)<12;
@@ -184,7 +192,8 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
       const w=p.w*scale,h=p.h*scale;
       const x=width/2+(p.x-camera.x)*scale-w/2, y=height/2+(p.y-camera.y)*scale-h/2;
       if(x+w<0||x>width||y+h<0||y>height)continue;
-      const image=chosen && highRes?.complete && highRes.naturalWidth ? highRes : photos[p.index];
+      const detail=chosen ? highRes : p===departing?.plane ? departing.image : null;
+      const image=detail?.complete && detail.naturalWidth ? detail : photos[p.index];
       if(!image.complete || !image.naturalWidth)continue;
       const entrance=clamp((far-d)/.4,0,1),exit=clamp((d-near)/.24,0,1);
       const alpha=chosen ? 1 : entrance*exit*(1-.53*clamp((d-1.15)/2.4,0,1));
@@ -220,8 +229,10 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
     }
     if(selected && !reduce.matches)backgroundTravel+=dt*cruiseSpeed;
     if(flight){
-      const phase=reduce.matches ? 1 : clamp((now-flight.started)/1170,0,1);
-      const progress=phase*phase*(3-2*phase);
+      const phase=reduce.matches ? 1 : clamp((now-flight.started)/(flight.blank ? 1390 : 1170),0,1);
+      // Ease the on-screen displacement into and out of the pass, independent of depth.
+      const u=flight.blank ? phase**1.17 : phase;
+      const progress=flight.blank ? u*u*u*(10-15*u+6*u*u) : u*u*(3-2*u);
       const depthStart=flight.planeZ-flight.start.z, depthEnd=flight.planeZ-target.z;
       // Interpolate projected size and center. A linear camera move would accelerate
       // near the picture and give distant prints a different timing curve.

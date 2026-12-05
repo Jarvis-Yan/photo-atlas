@@ -1,15 +1,11 @@
 import {startTravelWall} from './travel-wall';
 import {flipMarkup,photoFacts} from './photo-flip';
-import {homeCollection,collectionFilter,type CollectionState} from './home-collection';
 import {albumFacts,contactDestination} from './collection-details';
 import {progressiveMarkup} from './progressive-markup';
 import {PreviewLoader} from './preview-loader';
 import {api,escaped,notice,errorText,initTheme,type Photo,type Album,type Post,type Catalog} from './api';
 import {PhotoConveyor} from './conveyor';
 import {PhotoMasonry} from './photo-masonry';
-import {collectionAutoLoad} from './collection-scroll';
-import {circularFeatured} from './circular-featured';
-import {homeJourney} from './home-journey';
 import {viewerImage} from './viewer-image';
 import {viewerKeyStep} from './viewer-navigation';
 import {restoreViewerPhoto} from './viewer-return';
@@ -72,67 +68,9 @@ async function start(){
   document.querySelector('[data-site-description]')?.replaceChildren(document.createTextNode(settings.description));
   document.querySelector('[data-copyright]')?.replaceChildren(document.createTextNode(settings.copyright));
   if(page==='home'){
-   const wall=document.querySelector<HTMLElement>('.travel-wall');
-   if(wall)startTravelWall(wall,catalog.photos);
-   const grid=document.getElementById('photo-grid')!;
-   const cover=document.getElementById('featured-cover');
-   if(cover)circularFeatured(cover,catalog.photos,index=>openViewer(index,catalog.photos));
-   const initial=collectionFilter(new URLSearchParams(location.search));
-   const search=document.getElementById('photo-search') as HTMLInputElement;search.value=initial.query;
-   const more=document.getElementById('collection-load-status')!;
-   let autoLoad:ReturnType<typeof collectionAutoLoad>|undefined,restoring=true;
-   const result=document.getElementById('collection-results')!;
-   let state:CollectionState={...initial,photos:[],total:0,loading:true,error:''},timer:ReturnType<typeof setTimeout>;
-   let drawn:Photo[]|undefined,initialAnchorHandled=false;
-   const collection=homeCollection(catalog.photos,async(filter,offset)=>{
-    try{return await api<Catalog>('/public/catalog?limit=36&offset='+offset+'&search='+encodeURIComponent(filter.query)+'&category='+encodeURIComponent(filter.category))}
-    catch(error){throw new Error(errorText(error))}
-   },next=>{
-    state=next;publicNavigation.rememberCount(state.photos.length);
-    const filtered=Boolean(state.category||state.query),dailyView=state.mode==='daily';
-    const edition=document.getElementById('edition-date')!;edition.hidden=!dailyView;edition.textContent=catalog.daily_date||new Date().toLocaleDateString('zh-CN');
-    const description=document.getElementById('collection-description')!;
-    description.textContent=state.query?'搜索“'+state.query+'”'+(state.category?' · '+state.category:''):(state.category?state.category+'作品':'');description.hidden=!filtered;
-    const status=document.getElementById('collection-status')!;
-    status.textContent=state.loading?(state.photos.length?'正在加载更多作品…':'正在加载全部作品…'):state.error?'作品暂未加载完成':dailyView?state.total+' 张作品':state.total?'已显示 '+state.photos.length+' / '+state.total+' 张作品':'0 张作品';
-    result.setAttribute('aria-busy',String(state.loading));
-    grid.hidden=!state.photos.length;
-    if(drawn!==state.photos){photoGrid(state.photos,grid,dailyView||state.total<=12);drawn=state.photos;}
-    more.hidden=dailyView||!state.photos.length||Boolean(state.error);
-    const bridge=document.getElementById('collection-bridge')!;bridge.hidden=more.hidden;bridge.dataset.complete=String(state.photos.length>=state.total);
-    document.getElementById('bridge-count')!.textContent=String(state.photos.length).padStart(3,'0')+' / '+state.total;
-    more.textContent=state.loading?'正在加载更多作品…':state.photos.length>=state.total?'已显示全部 '+state.total+' 张作品':'';
-    more.classList.toggle('is-loading',state.loading);autoLoad?.check();
-    const empty=document.getElementById('collection-empty')!;empty.hidden=state.loading||Boolean(state.error)||state.photos.length>0;
-    document.getElementById('collection-empty-message')!.textContent=dailyView?'今天的精选中没有符合条件的作品，可以到全部作品中继续查找。':'没有符合条件的作品，可以调整题材或关键词。';
-    document.getElementById('collection-empty-all')!.hidden=!dailyView;
-    document.getElementById('collection-reset')!.hidden=!filtered;
-    document.getElementById('collection-error')!.hidden=!state.error;document.getElementById('collection-error-message')!.textContent=state.error;
-    document.querySelectorAll<HTMLButtonElement>('[data-collection-mode]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.collectionMode===state.mode)));
-    document.querySelectorAll<HTMLButtonElement>('[data-category]').forEach(button=>{const active=button.dataset.category===state.category;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active))});
-    const journey=document.getElementById('home-journey')!;journey.dataset.filtered=String(!dailyView||filtered);journey.hidden=!dailyView||filtered||journey.dataset.ready!=='true';
-    document.getElementById('photo-search-panel')?.classList.toggle('has-query',Boolean(state.query));
-    const url=new URL(location.href);
-    for(const [key,value] of Object.entries({view:dailyView?'':'all',category:state.category,q:state.query})){if(value)url.searchParams.set(key,value);else url.searchParams.delete(key)}
-    history.replaceState(history.state,'',url.pathname+url.search+url.hash);
-    if(!state.loading&&!state.error&&!initialAnchorHandled){initialAnchorHandled=true;if(!publicNavigation.returning&&location.hash==='#collection')requestAnimationFrame(()=>document.getElementById('collection')!.scrollIntoView({block:'start',behavior:'auto'}))}
-   },initial);
-   const clearTimer=()=>clearTimeout(timer);
-   document.querySelectorAll<HTMLButtonElement>('[data-collection-mode]').forEach(button=>button.onclick=()=>{clearTimer();void collection.select({mode:button.dataset.collectionMode==='all'?'all':'daily',query:search.value.trim()})});
-   document.querySelectorAll<HTMLButtonElement>('[data-category]').forEach(button=>button.onclick=()=>{clearTimer();void collection.select({category:button.dataset.category||'',query:search.value.trim()})});
-   search.addEventListener('input',()=>{clearTimer();timer=setTimeout(()=>void collection.select({query:search.value.trim()}),250)});
-   document.getElementById('photo-search-clear')!.onclick=()=>{clearTimer();search.value='';void collection.select({query:''})};
-   document.getElementById('collection-reset')!.onclick=()=>{clearTimer();search.value='';void collection.select({category:'',query:''})};
-   document.getElementById('collection-empty-all')!.onclick=()=>{clearTimer();void collection.select({mode:'all'})};
-   document.getElementById('collection-retry')!.onclick=()=>void collection.retry();
-   autoLoad=collectionAutoLoad(more,()=>!restoring&&state.mode==='all'&&!state.loading&&!state.error&&state.photos.length>0&&state.photos.length<state.total,()=>collection.more());
-   void collection.start(publicNavigation.count).then(()=>{restoring=false;publicNavigation.restore();autoLoad?.check()});
-   const tools=Array.from(document.querySelectorAll<HTMLDetailsElement>('.collection-tool'));
-   tools.forEach(tool=>tool.addEventListener('toggle',()=>{if(tool.open){tools.forEach(other=>{if(other!==tool)other.open=false});if(tool.id==='photo-search-panel')document.getElementById('photo-search')?.focus()}}));
-   document.addEventListener('click',event=>{tools.forEach(tool=>{if(!tool.contains(event.target as Node))tool.open=false})});
-   document.addEventListener('keydown',event=>{if(event.key==='Escape')tools.forEach(tool=>{if(tool.open){tool.open=false;tool.querySelector('summary')?.focus()}})});
-   void homeJourney(catalog,openViewer);
-   if(catalog.posts?.length){document.getElementById('latest-journal')!.hidden=false;document.getElementById('journal-preview-list')!.innerHTML=postCards(catalog.posts.slice(0,3))}
+   const wall=document.querySelector<HTMLElement>('.travel-wall')!;
+   startTravelWall(wall,catalog.photos);
+   document.querySelector<HTMLElement>('.wall-empty')!.hidden=!wall.hidden;
   }
   if(page==='albums'){
    const container=document.getElementById('album-content')!;

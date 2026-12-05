@@ -1,5 +1,5 @@
 .travel-wall { position:relative; isolation:isolate; margin-inline:calc(50% - 50vw); background:var(--bg); color:var(--text); }
-.wall-canvas { display:block; width:100%; height:max(360px,calc(100svh - 64px)); touch-action:pan-y; cursor:grab; outline-offset:-4px; }
+.wall-canvas { display:block; width:100%; height:100%; touch-action:none; cursor:grab; outline-offset:-4px; }
 .wall-canvas[data-hit] { cursor:pointer; }
 .wall-canvas.is-dragging { cursor:grabbing; }
 .wall-prints { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr)); align-items:center; gap:24px; padding:24px; }
@@ -8,10 +8,14 @@
 .wall-prints a:focus-visible { outline:3px solid var(--blue); }
 .travel-wall.is-live .wall-prints { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); }
 .travel-wall [hidden] { display:none; }
-@media (max-width:734px) {
- .wall-canvas { height:max(320px,calc(100svh - 120px)); }
+body[data-page="home"]:has(.travel-wall.is-live) { overflow:hidden; overscroll-behavior:none; }
+body[data-page="home"]:has(.travel-wall.is-live) .site-shell {
+  display:grid; grid-template-rows:auto minmax(0,1fr) auto;
+  height:100vh; height:100dvh; padding-block:0; min-height:0;
 }
-
+body[data-page="home"] #public-main:has(.travel-wall.is-live) { min-height:0; margin-block:0; padding-block:0; }
+.travel-wall.is-live { height:100%; overflow:clip; }
+.wall-card .photo-flip { touch-action:none; }
 .wall-card { position:absolute; }
 .wall-card .flip-front figure { width:100%; height:100%; }
 /* The wall already projects the native photograph bounds onto both faces. */

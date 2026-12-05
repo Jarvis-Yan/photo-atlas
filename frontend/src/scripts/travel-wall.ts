@@ -66,6 +66,8 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
   const pointers = new Map<number,Point>();
   let initial:Point = {x:0,y:0};
   let dragged = false, lastMove = 0;
+  let touchAxis:'horizontal'|'depth'|null=null;
+  let fromCard=false, pinched=false;
   let hover:Point|null = null;
 
   function printAt(col:number,row:number,layer:number):Print {
@@ -134,7 +136,7 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
     target={...camera};
     if(flyPast && !reduce.matches){
       // Continue from the visible background and coast through the inspected depth.
-      target.z+=clamp(selected.z+near-camera.z,.32,1);
+      target.z+=clamp(selected.z+near-camera.z,.32,1)+layerGap;
     }
     selected=null; flight=null; highRes=null; vx=vy=0;
     canvas.focus({preventScroll:true}); wake();
@@ -248,26 +250,44 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
     const [a,b]=pointers.values();
     return a&&b?Math.hypot(a.x-b.x,a.y-b.y):0;
   }
-  canvas.addEventListener('pointerdown',e=>{
-    if(e.button!==0)return;
+  root.addEventListener('pointerdown',e=>{
+    const element=e.target as Element;
+    const cardTouch=e.pointerType==='touch' && cardSlot.contains(element);
+    if(e.button!==0 || (element!==canvas && !cardTouch))return;
+    const rear=element.closest<HTMLElement>('.flip-back');
+    if(cardTouch && (element.closest('.flip-actions') || (rear && rear.scrollHeight>rear.clientHeight+1)))return;
     const pos=local(e);
-    if(!pointers.size){initial=pos;dragged=false;lastMove=performance.now();vx=vy=0;}
+    if(!pointers.size){initial=pos;dragged=false;touchAxis=null;pinched=false;fromCard=cardTouch;lastMove=performance.now();vx=vy=0;}
     pointers.set(e.pointerId,pos);
-    if(pointers.size>1)dragged=true;
-    canvas.setPointerCapture(e.pointerId);
+    if(pointers.size>1){
+      pinched=dragged=true;
+      for(const id of pointers.keys())canvas.setPointerCapture(id);
+    }else if(!cardTouch)canvas.setPointerCapture(e.pointerId);
     wake();
   });
-  canvas.addEventListener('pointermove',e=>{
+  root.addEventListener('pointermove',e=>{
     const pos=local(e), prev=pointers.get(e.pointerId);
     hover=pos;
     if(!prev){wake();return;}
     const gap=pairDistance();pointers.set(e.pointerId,pos);
     if(gap>0){zoom(Math.log(Math.max(1,pairDistance())/gap)*1.35);dragged=true;return;}
+    if(pinched)return;
     if(!dragged&&Math.hypot(pos.x-initial.x,pos.y-initial.y)<5)return;
+    if(e.pointerType==='touch'){
+      touchAxis??=Math.abs(pos.y-initial.y)>Math.abs(pos.x-initial.x)?'depth':'horizontal';
+      if(touchAxis==='depth'){
+        if(!dragged)canvas.setPointerCapture(e.pointerId);
+        dragged=true;
+        zoom((prev.y-pos.y)*2/height);
+        return;
+      }
+      // The selected card owns the horizontal flip, the wall owns horizontal panning.
+      if(fromCard)return;
+    }
     if(selected)unfocus();
     dragged=true;
     canvas.classList.add('is-dragging');
-    const dx=-(pos.x-prev.x)/unit,dy=-(pos.y-prev.y)/unit;
+    const dx=-(pos.x-prev.x)/unit,dy=e.pointerType==='touch'?0:-(pos.y-prev.y)/unit;
     const now=performance.now(),dt=clamp((now-lastMove)/1000,.008,.08);
     target.x+=dx; target.y+=dy;
     const blend=1-Math.exp(-24*dt);
@@ -279,15 +299,15 @@ export function startTravelWall(root:HTMLElement, collection:Photo[]) {
     if(pointers.size)return;
     canvas.classList.remove('is-dragging');
     if(e.type!=='pointerup'||reduce.matches||performance.now()-lastMove>100)vx=vy=0;
-    if(!dragged&&e.type==='pointerup'){
+    if(!fromCard&&!dragged&&e.type==='pointerup'){
       const p=hitAt(local(e));
       if(!p)unfocus(true);
       else if(!isSelected(p))focus(p);
     }
     wake();
   }
-  canvas.addEventListener('pointerup',release);
-  canvas.addEventListener('pointercancel',release);
+  root.addEventListener('pointerup',release);
+  root.addEventListener('pointercancel',release);
   canvas.addEventListener('lostpointercapture',release);
   canvas.addEventListener('pointerleave',()=>{hover=null;wake();});
   function wheel(e:WheelEvent) {

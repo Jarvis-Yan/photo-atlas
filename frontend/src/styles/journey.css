@@ -90,7 +90,7 @@ html[data-theme=dark] .journey{--paper:#1e2824;--ink:#f0ece1;--muted:#bdc6b8;--a
 }
 @media(max-width:700px){
  body[data-journey=on] .site-header.glass{height:auto!important;min-height:0;flex:0 0 auto;padding:5px 14px 2px!important;row-gap:0}
- body[data-journey=on] .site-header nav a{padding-block:5px;min-height:28px}
+ body[data-page=footprints][data-journey=on] .site-header nav a{padding-block:5px;min-height:28px}
 }
 .j-arc{border:0;left:8px;overflow:hidden;top:30%;height:218px;width:102px}
 .j-arc:before{content:"";position:absolute;left:-124px;top:-4%;width:152px;height:108%;border:1px solid #ffffff80;border-radius:50%;pointer-events:none}

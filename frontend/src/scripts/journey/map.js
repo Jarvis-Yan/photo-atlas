@@ -1,5 +1,6 @@
 // Map behaviour from the footprints page, driven by the journey's settled photo.
 import {label} from './labels.js';
+import roads from './liberty-roads.json';
 // Named places without photo coordinates may use a broad place viewport only.
 // These references never become photo GPS or photo markers. Exact labels include
 // the province so homonyms (e.g. Shaxi) are not resolved by substring guessing.
@@ -37,11 +38,82 @@ function placeGroups(photos) {
     return new Map([...groups.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], 'zh-CN')));
 }
 function visitKey(photo) { return (/^\d{4}(?:-\d{2}(?:-\d{2})?)?/.exec(photo.captured?.value || '')?.[0] || 'undated') + '~' + encodeURIComponent((photo.geo?.label || '').trim()); }
+// A small vector style keeps the same public map data and attribution at every zoom.
+function basePalette() {
+    const dark = document.documentElement.dataset.theme === 'dark';
+    return dark
+        ? { land:'#22282a', water:'#192126', boundary:'#555e60', road:'#465052', roadEdge:'#333d42', highway:'#707b7d', text:'#b6c0c1' }
+        : { land:'#f1f0eb', water:'#d4dfe2', boundary:'#adb4b1', road:'#d1d2c9', roadEdge:'#c1c4ba', highway:'#b8b3a4', text:'#626e70' };
+}
+// Geometry filters, line widths and drawing order are from OpenFreeMap Liberty.
+function roadColor(id, colors) {
+    if (id.endsWith('_casing')) return colors.roadEdge;
+    if (id.includes('motorway') || id.includes('trunk_primary')) return colors.highway;
+    return colors.road;
+}
+function journeyBaseStyle() {
+    const colors = basePalette();
+    const locale = document.documentElement.lang.split('-')[0];
+    const nameKeys = locale === 'zh' ? ['name:zh-Hans','name:zh','name'] : ['name:'+locale,'name'];
+    const name = ['coalesce', ...nameKeys.map(key => ['get',key])];
+    const vector = (id, type, sourceLayer) => ({ id, type, source:'openmaptiles', 'source-layer':sourceLayer });
+    function placeNames(id, kind, minzoom, maxzoom, size) {
+        return {
+            ...vector(id, 'symbol', 'place'), minzoom, maxzoom,
+            filter:['==', ['get','class'], kind],
+            layout:{ 'text-field':name, 'text-font':['Noto Sans Regular'], 'text-size':size,
+                'text-padding':12, 'symbol-sort-key':['coalesce',['get','rank'],99] },
+            paint:{ 'text-color':colors.text, 'text-halo-color':colors.land, 'text-halo-width':1.4 }
+        };
+    }
+    return {
+        version:8,
+        glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+        sources:{ openmaptiles:{type:'vector',url:'https://tiles.openfreemap.org/planet'} },
+        layers:[
+            {id:'paper',type:'background',paint:{'background-color':colors.land}},
+            {...vector('water','fill','water'), filter:['!=',['get','brunnel'],'tunnel'],
+                paint:{'fill-color':colors.water}},
+            {...vector('rivers','line','waterway'), minzoom:7,
+                filter:['all',['==',['get','class'],'river'],['!=',['get','brunnel'],'tunnel']],
+                paint:{'line-color':colors.water,'line-width':['interpolate',['linear'],['zoom'],7,.7,15,3]}},
+            ...roads.map(layer => ({
+                ...layer, paint:{...layer.paint, [layer.type+'-color']:roadColor(layer.id, colors)}
+            })),
+            {...vector('border','line','boundary'),
+                filter:['all',['==',['get','admin_level'],2],['!=',['get','maritime'],1],
+                    ['!=',['get','disputed'],1],['!', ['has','claimed_by']]],
+                paint:{'line-color':colors.boundary,'line-width':.8}},
+            {...vector('disputed-border','line','boundary'),
+                filter:['all',['!=',['get','maritime'],1],['==',['get','disputed'],1]],
+                paint:{'line-color':colors.boundary,'line-width':.8,'line-dasharray':[2,3]}},
+            placeNames('countries','country',0,5.5,13),
+            placeNames('regions','state',5.5,8,12),
+            placeNames('cities','city',7,24,12)
+        ]
+    };
+}
 export function journeyMap(container, selectPlace) {
     const status = document.getElementById('j-map-status');
     let engine;
     let shown = [], current, visible = [], map, ready = false, revision = 0;
     const note = document.getElementById('j-map-note');
+    const openArea = document.querySelector('.j-map-window');
+    function layoutMap() {
+        const frame = container.getBoundingClientRect();
+        const area = openArea.getBoundingClientRect();
+        if (!frame.width || !area.width || !area.height) return;
+        const padding = {
+            left: Math.max(0, Math.round(area.left - frame.left)),
+            top: Math.max(0, Math.round(area.top - frame.top)),
+            right: Math.max(0, Math.round(frame.right - area.right)),
+            bottom: Math.max(0, Math.round(frame.bottom - area.bottom)),
+        };
+        for (const [edge, pixels] of Object.entries(padding))
+            container.style.setProperty('--map-' + edge, pixels + 'px');
+        map?.resize();
+        map?.setPadding(padding);
+    }
     const motionDuration = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300;
     function refresh() {
         container.dataset.mode = current ? 'place' : 'overview';
@@ -80,31 +152,23 @@ export function journeyMap(container, selectPlace) {
         if (bounds.isEmpty())
             map.easeTo({ center: [112, 32], zoom: 2.2, duration });
         else
-            map.fitBounds(bounds, { padding: Math.min(40, container.clientWidth / 8, container.clientHeight / 5), maxZoom: 8, duration });
+            map.fitBounds(bounds, { padding: Math.min(40, openArea.clientWidth / 8, openArea.clientHeight / 5), maxZoom: 8, duration });
     }
     function paintMap() {
         if (!map || !ready)
             return;
         const dark = document.documentElement.dataset.theme === 'dark';
-        const ground = dark ? '#192c40' : '#edf2f5', water = dark ? '#122237' : '#cbdce7', ink = dark ? '#b3c2d7' : '#52647a';
-        for (const layer of map.getStyle().layers || []) {
-            const source = 'source-layer' in layer ? layer['source-layer'] : '';
-            if (layer.id.startsWith('atlas-'))
-                continue;
-            if (layer.type === 'background')
-                map.setPaintProperty(layer.id, 'background-color', ground);
-            if (layer.type === 'fill') {
-                if (source === 'water')
-                    map.setPaintProperty(layer.id, 'fill-color', water);
-                else if (['landcover', 'landuse', 'park', 'building'].includes(source || ''))
-                    map.setPaintProperty(layer.id, 'fill-color', dark ? '#23394b' : '#dde6e8');
-            }
-            if (layer.type === 'line' && source === 'transportation')
-                map.setPaintProperty(layer.id, 'line-color', dark ? '#344c60' : '#f8fafb');
-            if (layer.type === 'symbol' && layer.layout?.['text-field']) {
-                map.setPaintProperty(layer.id, 'text-color', ink);
-                map.setPaintProperty(layer.id, 'text-halo-color', ground);
-            }
+        const colors = basePalette();
+        map.setPaintProperty('paper','background-color',colors.land);
+        map.setPaintProperty('water','fill-color',colors.water);
+        map.setPaintProperty('rivers','line-color',colors.water);
+        for (const layer of roads) {
+            map.setPaintProperty(layer.id, layer.type+'-color', roadColor(layer.id, colors));
+        }
+        for (const id of ['border','disputed-border']) map.setPaintProperty(id,'line-color',colors.boundary);
+        for (const id of ['countries','regions','cities']) {
+            map.setPaintProperty(id,'text-color',colors.text);
+            map.setPaintProperty(id,'text-halo-color',colors.land);
         }
         const accent = dark ? '#8ccff2' : '#286b9a', selected = dark ? '#edf1f7' : '#15243a', text = dark ? '#15243a' : '#ffffff';
         map.setPaintProperty('atlas-clusters', 'circle-color', accent);
@@ -116,12 +180,13 @@ export function journeyMap(container, selectPlace) {
         try {
             engine = await import('maplibre-gl');
             engine.setWorkerUrl('/maplibre/maplibre-gl-worker.mjs');
-            map = new engine.Map({ container, style: 'https://tiles.openfreemap.org/styles/liberty', center: [112, 32], zoom: 2.2, attributionControl: { compact: true } });
+            map = new engine.Map({ container, style: journeyBaseStyle(), center: [112, 32], zoom: 2.2, attributionControl: { compact: true } });
+            layoutMap();
             map.scrollZoom.disable();
             map.addControl(new engine.NavigationControl({ showCompass: false }), 'top-right');
             let attributionCollapsed = false;
             map.on('sourcedata', () => {
-                if (attributionCollapsed || container.clientWidth > 650) return;
+                if (attributionCollapsed || openArea.clientWidth > 650) return;
                 const toggle = container.querySelector('.maplibregl-compact-show .maplibregl-ctrl-attrib-button');
                 if (toggle) { toggle.click(); attributionCollapsed = true; }
             });
@@ -168,8 +233,9 @@ export function journeyMap(container, selectPlace) {
     }
     status.onclick = () => { map?.remove(); ready = false; status.disabled = true; status.textContent = label('地图加载中…'); init(); };
     new MutationObserver(paintMap).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    new ResizeObserver(() => { if (container.clientWidth && container.clientHeight)
-        map?.resize(); }).observe(container);
+    const layoutObserver = new ResizeObserver(layoutMap);
+    layoutObserver.observe(container);
+    layoutObserver.observe(openArea);
     init();
     return {
         overview(photos) { shown = photos; visible = photos; current = undefined; refresh(); },

@@ -1,4 +1,6 @@
 const labels = {
+  "全部地点": ["All places", "すべての場所"],
+  "暂无摄影足迹。": ["No photo journeys here yet.", "ここにはまだ撮影の足跡がありません。"],
   "查看照片信息": ["View photo information", "写真情報を見る"],
   "返回照片": ["Back to photo", "写真に戻る"],
   "查看大图": ["View full size", "大きく表示"],

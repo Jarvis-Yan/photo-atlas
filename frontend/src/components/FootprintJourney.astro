@@ -9,13 +9,14 @@ const {locale = 'zh-CN', cover} = Astro.props;
 const ui = (text: string) => label(text, locale);
 ---
 <section class="journey" data-cover={cover?.id} data-poster={cover?.src} data-cover-title={cover?.title} data-cover-place={cover?.place} data-cover-date={cover?.date} aria-label={ui("摄影足迹")}>
+  <div class="j-map-frame"><div id="j-legacy-map" aria-label={ui("摄影足迹地图")}></div></div>
   <div class="j-stage">
     <section class="j-cartography" aria-label={ui("旅行路线地图")}>
       <div class="j-map-header"><header class="j-heading"><h1>{ui("摄影足迹")}</h1><p id="j-stats">{ui("正在读取作品…")}</p></header>
-        <div class="j-tools"><button id="j-filter" aria-haspopup="dialog">{ui("筛选")}</button><button id="j-records">{ui("拍摄记录")}</button></div></div>
-      <div class="j-map-frame"><div id="j-legacy-map" aria-label={ui("摄影足迹地图")}></div><button id="j-map-status" disabled>{ui("地图加载中…")}</button><span id="j-map-note" hidden></span></div>
+</div>
+      <div class="j-map-window"><button id="j-map-status" disabled>{ui("地图加载中…")}</button><span id="j-map-note" hidden></span></div>
       <nav class="j-map-navigation" aria-label={ui("地点导航")}>
-        <div id="j-place-slot"><svg class="j-place-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.25"/></svg></div>
+        <div id="j-place-slot"><svg class="j-place-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.25"/></svg><select id="atlas-place" aria-label={ui("地点导航")}><option value="">{ui("全部地点")}</option></select></div>
         <button type="button" id="j-overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/><circle cx="12" cy="12" r="2"/></svg>{ui("返回全图")}</button>
       </nav>
     </section>
@@ -41,7 +42,26 @@ const ui = (text: string) => label(text, locale);
           </section>
         </div>
       </div>
-      <div class="j-arc" aria-label={ui("按拍摄日期切换")}></div>
+      <div class="j-arc" role="group" aria-label={ui("按拍摄日期切换")}><svg class="j-arc-band" aria-hidden="true">
+          <defs>
+            <linearGradient id="j-arc-light" x2="0" y2="1">
+              <stop class="j-metal-end" />
+              <stop offset=".09" class="j-metal-bevel" />
+              <stop offset=".27" class="j-metal-mid" />
+              <stop offset=".48" class="j-metal-face" />
+              <stop offset=".65" class="j-metal-mid" />
+              <stop offset=".91" class="j-metal-bevel" />
+              <stop offset="1" class="j-metal-end" />
+            </linearGradient>
+            <pattern id="j-arc-grain" width="3" height="3" patternUnits="userSpaceOnUse">
+              <rect width="3" height=".6" fill="white" opacity=".16" />
+            </pattern>
+            <clipPath id="j-arc-outline"><use href="#j-drum" /></clipPath>
+          </defs>
+          <path class="j-drum" id="j-drum" fill="url(#j-arc-light)" />
+          <rect width="300%" height="100%" clip-path="url(#j-arc-outline)" fill="url(#j-arc-grain)" pointer-events="none" />
+          <path class="j-drum-grooves" fill="none" aria-hidden="true" />
+        </svg></div>
     </section>
   </div>
   <section class="j-timeline" aria-label={ui("拍摄时间轴")}>
@@ -53,8 +73,5 @@ const ui = (text: string) => label(text, locale);
     </div></div>
     <div class="j-steps"><button id="j-prev" aria-label={ui("上一张照片")}>←</button><button id="j-next" aria-label={ui("下一张照片")}>→</button></div>
   </section>
-  <div id="j-empty" hidden role="status"><p>{ui("没有符合当前筛选的作品。")}</p><button id="j-reset">{ui("清除筛选")}</button></div>
+  <div id="j-empty" hidden role="status"><p>{ui("暂无摄影足迹。")}</p><button id="j-reset">{ui("返回全图")}</button></div>
 </section>
-<button id="j-back" hidden>{ui("返回路线")}</button>
-
-<dialog id="j-dialog"><div class="j-dialog-head"><h2>{ui("筛选足迹")}</h2><button id="j-close">{ui("完成")}</button></div><div id="j-fields"></div><p id="j-filter-count"></p></dialog>

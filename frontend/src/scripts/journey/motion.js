@@ -38,23 +38,60 @@ export function journeyMotion({hero,rail,range,photoAt,length,describe,select,co
     img.onerror=()=>{if(img.dataset.retried)return;img.dataset.retried='1';img.src=url(p,960)};
     node.append(img);film.append(node);slides.set(i,node);img.src=url(p,480);return node;
   }
+  let dialAnchor=null;
+  function chapterPhoto(c){
+    return dialAnchor?.chapter===c ? dialAnchor.photo : chapters[c];
+  }
   function chapterPosition(x){
-    const c=Math.max(0,chapters.findLastIndex(i=>i<=x));
-    const next=chapters[c+1];return next===undefined?c:c+(x-chapters[c])/(next-chapters[c]);
+    const c=Math.max(0,chapters.findLastIndex((_,i)=>chapterPhoto(i)<=x));
+    const next=chapterPhoto(c+1);
+    if(next===undefined)return c;
+    // A photo swipe turns the dial only when it crosses into the next date.
+    const start=dialAnchor ? chapterPhoto(c) : next-1;
+    return c+Math.max(0,(x-start)/(next-start));
   }
   function photoPosition(c){
     c=Math.max(0,Math.min(chapters.length-1,c));const i=Math.floor(c);
-    return chapters[i]+(c-i)*((chapters[i+1]??chapters[i])-chapters[i]);
+    const start=chapterPhoto(i);
+    return start+(c-i)*((chapterPhoto(i+1)??start)-start);
   }
-  let photoWidth=0,photoHeight=1,railHeight=0;
+  const band = rail.querySelector('.j-drum');
+  const grooves = rail.querySelector('.j-drum-grooves');
+  let photoWidth=0,photoHeight=1,railHeight=0,railWidth=0;
   const radius=getComputedStyle(hero);
   const rx=parseFloat(radius.getPropertyValue('--photo-rx'));
   const ry=parseFloat(radius.getPropertyValue('--photo-ry'));
   const measureCurve=new ResizeObserver(()=>{
-    photoWidth=button.offsetWidth;photoHeight=button.offsetHeight||1;railHeight=rail.clientHeight;
+    photoWidth=button.offsetWidth;photoHeight=button.offsetHeight||1;railHeight=rail.clientHeight;railWidth=rail.clientWidth;
+    if (photoWidth && railWidth && railHeight) drawBand();
     if(length()&&active>=0)paint();
   });
   measureCurve.observe(button);measureCurve.observe(rail);
+  // Both sides of the date band follow the same ellipse as the edge of the photo.
+  function curveX(y) {
+    const fraction = y / (photoHeight * ry);
+    return photoWidth * rx * (1 - Math.sqrt(Math.max(0, 1 - fraction * fraction)));
+  }
+  function dateOffset(distance) {
+    return railHeight * .46 * Math.sin(distance * .43);
+  }
+  function drawBand() {
+    const bottom = railHeight / 2 - 1;
+    const top = -bottom;
+    const radius = 7;
+    const right = y => railWidth + curveX(y) - 1;
+    const left = y => right(y) - railWidth + 1;
+    const y = offset => railHeight / 2 + offset;
+    const arc = 'A' + photoWidth * rx + ' ' + photoHeight * ry + ' 0 0 ';
+    const a = top + radius, b = bottom - radius;
+    band.setAttribute('d', [
+      'M', left(a), y(a), 'Q', left(top), y(top), left(top)+radius, y(top),
+      'H', right(top)-radius, 'Q', right(top), y(top), right(a), y(a),
+      arc+'0', right(b), y(b), 'Q', right(bottom), y(bottom), right(bottom)-radius, y(bottom),
+      'H', left(bottom)+radius, 'Q', left(bottom), y(bottom), left(b), y(b),
+      arc+'1', left(a), y(a), 'Z'
+    ].join(' '));
+  }
   function paint(){
     const total=length();if(!total)return;
     const center=Math.round(position),changed=active!==center,chapter=chapterPosition(position),near=Math.floor(chapter);
@@ -66,6 +103,15 @@ export function journeyMotion({hero,rail,range,photoAt,length,describe,select,co
       node.style.transform=shift(100*d);
       node.firstChild.style.transform=shift(-20*d)+' scale('+(1.02+Math.min(1,Math.abs(d))*.13)+')';
     }
+    // The engraved separators travel with the dates around the stationary drum.
+    const seams = [];
+    for (let slot = -3; slot <= 3; slot++) {
+      const distance = near + slot + .5 - chapter;
+      if (Math.abs(distance) > 3.35) continue;
+      const offset = dateOffset(distance), edge = curveX(offset);
+      seams.push('M', edge + 3, railHeight / 2 + offset, 'h', railWidth - 7);
+    }
+    grooves.setAttribute('d', seams.join(' '));
     const keep=new Set();
     for(let i=Math.max(0,near-3);i<=Math.min(chapters.length-1,near+4);i++){
       keep.add(i);let label=labels.get(i);
@@ -73,25 +119,26 @@ export function journeyMotion({hero,rail,range,photoAt,length,describe,select,co
         label=document.createElement('button');label.type='button';label.dataset.index=chapters[i];
         const text=describe(photoAt(chapters[i]));label.textContent=text.short;label.setAttribute('aria-label',text.full);rail.append(label);labels.set(i,label);
       }
-      const d=i-chapter,angle=d*.295;
-      const offset=.43*Math.sin(angle);
-      const relativeY=railHeight*offset/(photoHeight*ry);
-      const edge=photoWidth*rx*(1-Math.sqrt(Math.max(0,1-relativeY*relativeY)));
-      label.style.top=(50+100*offset)+'%';
-      label.style.left='calc(100% + '+edge+'px - 7px)';
-      label.style.transform='translate(-100%,-50%) scale('+(1-.1*Math.min(2,Math.abs(d)))+')';
-      label.style.opacity=String(Math.max(0,1-Math.abs(d)*.24));
-      label.setAttribute('aria-current',String(i===Math.floor(chapter)));label.tabIndex=i===Math.floor(chapter)?0:-1;
+      const d=i-chapter, offset=dateOffset(Math.max(-3.35, Math.min(3.35, d)));
+      const edge=curveX(offset);
+      label.style.top=(railHeight/2+offset)+'px';
+      label.style.left='calc(50% + '+edge+'px)';
+      const heightScale=Math.max(.38, Math.cos(d * .43));
+      label.style.transform='translate(-50%,-50%) scale('+(1-.05*Math.min(3,Math.abs(d)))+','+heightScale+')';
+      const opacity = Math.min(1, Math.max(0, 3.35 - Math.abs(d)));
+      label.style.opacity=String(opacity);
+      label.style.visibility=opacity ? 'visible' : 'hidden';
+      label.setAttribute('aria-current',String(i===Math.round(chapter)));label.tabIndex=i===Math.round(chapter)?0:-1;
     }
     for(const [i,node] of labels)if(!keep.has(i)){labels.delete(i);node.remove()}
     range.value=String(center);
     updateRuler();
     if(changed){active=center;select(center)}
   }
-  function stop(){cancelAnimationFrame(frame);frame=0;clearTimeout(wheelEnd);clearTimeout(upgrade)}
+  function stop(){dialAnchor=null;cancelAnimationFrame(frame);frame=0;clearTimeout(wheelEnd);clearTimeout(upgrade)}
   function finish(){
     if(!length())return;
-    position=limit(Math.round(target));target=position;speed=0;paint();commit(active);
+    dialAnchor=null;position=limit(Math.round(target));target=position;speed=0;paint();commit(active);
     const i=active,p=photoAt(i),version=++generation;
     upgrade=setTimeout(async()=>{
       const node=slides.get(i);if(!node)return;
@@ -111,8 +158,8 @@ export function journeyMotion({hero,rail,range,photoAt,length,describe,select,co
     if(Math.abs(position-target)<.003&&Math.abs(speed)<.04){frame=0;finish()}
     else frame=requestAnimationFrame(tick);
   }
-  function go(n,velocity=0,rate=13){
-    stop();if(!length())return;
+  function go(n,velocity=0,rate=13,anchor=null){
+    stop();dialAnchor=anchor;if(!length())return;
     springRate=rate;target=limit(Math.round(n));speed=velocity;
     if(reduced.matches||Math.abs(position-target)<.003){finish();return}
     stamp=performance.now();frame=requestAnimationFrame(tick);
@@ -120,7 +167,12 @@ export function journeyMotion({hero,rail,range,photoAt,length,describe,select,co
   function bind(surface,isRail){
     surface.addEventListener('pointerdown',e=>{
       if(!length()||!e.isPrimary||e.button!==0)return;
-      stop();generation++;skipClick=false;gesture={id:e.pointerId,x:e.clientX,y:e.clientY,start:position,chapter:chapterPosition(position),last:isRail?chapterPosition(position):position,time:performance.now(),v:0,axis:'',moved:false};
+      stop();generation++;skipClick=false;
+      if(isRail){
+        const photo=Math.round(position);
+        dialAnchor={chapter:chapters.findLastIndex(i=>i<=photo),photo};
+      }
+      gesture={id:e.pointerId,x:e.clientX,y:e.clientY,start:position,chapter:chapterPosition(position),last:isRail?chapterPosition(position):position,time:performance.now(),v:0,axis:'',moved:false};
       if(!isRail)surface.setPointerCapture(e.pointerId);
     });
     surface.addEventListener('pointermove',e=>{
@@ -138,9 +190,9 @@ export function journeyMotion({hero,rail,range,photoAt,length,describe,select,co
     });
     const release=(e,cancelled=false)=>{
       const g=gesture;if(!g||g.id!==e.pointerId)return;gesture=null;surface.classList.remove('dragging');
-      if(!g.moved){if(cancelled)go(Math.round(position));return}
+      if(!g.moved){dialAnchor=null;if(cancelled)go(Math.round(position));return}
       skipClick=true;const v=cancelled||performance.now()-g.time>115?0:Math.max(-12,Math.min(12,g.v));
-      if(isRail)go(photoPosition(Math.round(chapterPosition(position)+v*.12)));
+      if(isRail)go(photoPosition(Math.round(chapterPosition(position)+v*.12)),0,13,dialAnchor);
       else go(position+v*.14,v);
       setTimeout(()=>{skipClick=false},0);
     };

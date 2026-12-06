@@ -5,10 +5,7 @@ import {label as ui} from './labels.js';
 
 export function setupJourney({imageURL,openPhoto,translatePlace}) {
   const $=id=>document.getElementById(id);
-  const toolbar=document.querySelector('.atlas-toolbar'),chips=$('atlas-active-filters');
-  const toolbarSlot=document.createComment('original filter controls'),chipsSlot=document.createComment('original selection');
-  toolbar.before(toolbarSlot);chips.before(chipsSlot);
-  const dialog=$('j-dialog'),range=$('j-range'),arc=document.querySelector('.j-arc');
+  const range=$('j-range'),arc=document.querySelector('.j-arc');
   const {cover:coverId,poster,coverTitle,coverDate,coverPlace}=document.querySelector('.journey').dataset;
   if (poster && !location.search) {
     const image = $('j-image');
@@ -25,10 +22,7 @@ export function setupJourney({imageURL,openPhoto,translatePlace}) {
   const day=p=>date(p).match(/^\d{4}(?:-\d{2}(?:-\d{2})?)?/)?.[0]||'';
   const city=p=>document.documentElement.lang==='zh-CN'?label(p).split(' ').pop().split('·')[0]:translatePlace(label(p));
   const pad=n=>String(n).padStart(2,'0');
-  const placeInput=$('atlas-place'),placeField=placeInput.closest('label');
-  const placeHome=document.createComment('place selector in records');
-  placeField.before(placeHome);
-  $('j-place-slot').append(placeField);
+  const placeInput=$('atlas-place');
   let lastURL=location.href,restorePhoto=history.state?.journeyPhoto||'',restoring=false,resetting=false;
   function changePlace(value){
     if(placeInput.value===value)return;
@@ -163,9 +157,6 @@ export function setupJourney({imageURL,openPhoto,translatePlace}) {
     if(first&&list.length&&!old){const lead=list.findIndex(p=>p.id===coverId);if(lead>=0)index=lead;first=false}
     const count=new Set(list.map(p=>p.geo?.label).filter(Boolean)).size;
     $('j-stats').textContent=count+' '+ui('个地点')+'　/　'+list.length+' '+ui('张作品');
-    $('j-filter-count').textContent=$('j-stats').textContent;
-    const otherFilters=chips.querySelectorAll('[data-clear]:not([data-clear="place"])').length;
-    $('j-filter').dataset.active=String(otherFilters>0);$('j-filter').textContent=otherFilters?ui('筛选')+' · '+otherFilters:ui('筛选');
     $('j-empty').hidden=!!list.length;range.max=Math.max(0,list.length-1);range.disabled=list.length<2;
     document.querySelector('.j-hero').style.visibility=list.length?'':'hidden';
     first=false;
@@ -174,13 +165,7 @@ export function setupJourney({imageURL,openPhoto,translatePlace}) {
     try{motion.reset(index)}finally{resetting=false}
     if(!list.length){$('j-current').textContent='0';$('j-total').textContent='/ 0';$('j-prev').disabled=$('j-next').disabled=true}
   }
-  $('j-filter').onclick=()=>{$('j-fields').append(toolbar,chips);dialog.showModal()};
-  $('j-close').onclick=()=>dialog.close();dialog.addEventListener('click',e=>{if(e.target===dialog){const b=dialog.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dialog.close()}});
-  dialog.onclose=()=>{toolbarSlot.after(toolbar);chipsSlot.after(chips)};
-  $('j-reset').onclick=()=>$('atlas-clear').click();
-  $('j-records').onclick=()=>{showFront();placeHome.after(placeField);document.body.dataset.journey='off';$('j-back').hidden=false;window.dispatchEvent(new Event('resize'))};
-  $('j-back').onclick=()=>{$('j-place-slot').append(placeField);document.body.dataset.journey='on';$('j-back').hidden=true;requestAnimationFrame(()=>$('j-records').focus())};
-
+  $('j-reset').onclick=()=>location.assign(location.pathname);
   $('j-prev').onclick=()=>motion.step(-1);$('j-next').onclick=()=>motion.step(1);
 
   return {

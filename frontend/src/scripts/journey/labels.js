@@ -1,4 +1,7 @@
 const labels = {
+  "查看照片信息": ["View photo information", "写真情報を見る"],
+  "返回照片": ["Back to photo", "写真に戻る"],
+  "查看大图": ["View full size", "大きく表示"],
   "摄影足迹": [
     "Photo journey",
     "撮影の足跡"

@@ -203,7 +203,8 @@ body[data-journey=on] .site-header.glass{background:var(--bar-material)}
 
 /* The date index and photo have disjoint hit areas, including during the entrance animation. */
 .j-hero{--date-lane:clamp(52px,4.1vw,66px);--photo-rx:1.12;--photo-ry:1.24}
-.j-hero #j-open,.j-photo-caption{inset:0 0 0 var(--date-lane)}
+.j-card{position:absolute;inset:0 0 0 var(--date-lane);perspective:1400px}
+.j-hero .j-card #j-open,.j-card .j-photo-caption{inset:0}
 .j-hero #j-open{width:auto;height:auto;transform-origin:left center}
 .j-hero .j-arc{display:block;left:0;top:50%;transform:translateY(-50%);height:min(90%,470px);width:var(--date-lane);min-width:0;z-index:1;overflow:visible}
 .j-hero .j-arc button,.j-hero .j-arc button[aria-current=true]{font-size:12px;left:4px;padding:3px;line-height:1.2}
@@ -217,7 +218,7 @@ body[data-journey=on] .site-header.glass{background:var(--bar-material)}
 
 }
 
-.j-hero #j-open,.j-hero #j-open:focus-visible,.j-photo-caption{clip-path:ellipse(calc(var(--photo-rx)*100%) calc(var(--photo-ry)*100%) at calc(var(--photo-rx)*100%) 50%)}
+.j-hero #j-open,.j-hero #j-open:focus-visible,.j-photo-caption,.j-card-rear{clip-path:ellipse(calc(var(--photo-rx)*100%) calc(var(--photo-ry)*100%) at calc(var(--photo-rx)*100%) 50%)}
 .j-hero .j-arc button,.j-hero .j-arc button[aria-current=true]{transform-origin:right center}
 .j-hero .j-arc:after{width:4px;right:1px}
 @keyframes j-enter{from{opacity:0}to{opacity:1}}
@@ -265,4 +266,30 @@ body[data-journey=on] .site-header.glass{background:var(--bar-material)}
   html:not(:lang(zh)) body[data-page=footprints][data-journey=on] .site-shell > .site-header .brand{width:auto;font-size:1.125rem;gap:6px;margin-inline-end:auto}
   html:not(:lang(zh)) body[data-page=footprints][data-journey=on] .site-shell > .site-header nav{order:3;flex-basis:100%}
   html:not(:lang(zh)) body[data-page=footprints][data-journey=on] .site-shell > .site-header nav a{min-height:34px}
+}
+
+.j-card-rotor,.j-card-front,.j-card-rear{position:absolute;inset:0}
+.j-card-rotor{transform-style:preserve-3d;transition:transform .52s cubic-bezier(.22,.7,.2,1)}
+.j-card[data-flipped=true] .j-card-rotor{transform:rotateY(180deg)}
+.j-card-front,.j-card-rear{-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.j-card-front{transform:rotateY(0deg)}
+.j-card-rear{
+  transform:rotateY(180deg);display:flex;flex-direction:column;isolation:isolate;
+  padding:clamp(12px,3vh,36px) clamp(12px,4%,40px) clamp(8px,2vh,24px) calc(10% + 12px);
+  background:#18202a;color:white;overflow:hidden;outline:none;
+}
+.j-card-frost{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;transform:scale(-1.12,1.12);filter:blur(14px);pointer-events:none}
+.j-card-rear::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(155deg,#101820bd,#11181de8);pointer-events:none}
+.j-card-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;margin-block:auto;padding-block:6px;scrollbar-width:thin}
+.j-card-rear h2{font:600 clamp(22px,3vw,48px)/1.15 -apple-system,BlinkMacSystemFont,sans-serif;margin:8px 0 0;overflow-wrap:anywhere}
+.j-info-meta{font-size:clamp(12px,1vw,15px);line-height:1.5;font-variant-numeric:tabular-nums}
+#j-info-caption{margin:12px 0 0;max-width:52ch;line-height:1.55;white-space:pre-line;overflow-wrap:anywhere}
+.j-card-rear .flip-exif{grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:10px 18px;margin:18px 0 0}
+.j-card-rear .flip-exif dt{font-size:12px;color:#d7dce2}.j-card-rear .flip-exif dd{font-size:clamp(14px,1.2vw,18px);line-height:1.4;color:white}
+.j-card-actions{display:flex;flex-wrap:wrap;gap:6px 12px;padding-top:8px;flex-shrink:0}
+.j-card-actions button{min-height:40px;padding:6px 14px;border:1px solid #ffffff70;border-radius:24px;background:#17212a70;color:white;font-size:14px}
+.j-card-actions button:focus-visible{outline:2px solid white;outline-offset:-4px}
+@media(prefers-reduced-motion:reduce){
+  .j-card[data-flipped] .j-card-rotor,.j-card .j-card-rear{transition:none;transform:none}
+  .j-card[data-flipped=false] .j-card-rear,.j-card[data-flipped=true] .j-card-front{visibility:hidden}
 }

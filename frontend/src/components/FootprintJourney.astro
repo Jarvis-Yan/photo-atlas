@@ -20,8 +20,27 @@ const ui = (text: string) => label(text, locale);
       </nav>
     </section>
     <section class="j-hero">
-      <button id="j-open" aria-label={ui("打开当前照片")}><img id="j-image" alt=""></button>
-      <div class="j-photo-caption"><div class="j-caption"><time id="j-date"></time><h2 id="j-place"></h2><p id="j-title"></p></div></div>
+      <div class="j-card" data-flipped="false">
+        <div class="j-card-rotor">
+          <div class="j-card-front">
+            <button type="button" id="j-open" aria-label={ui("查看照片信息")} aria-controls="j-card-info" aria-expanded="false"><img id="j-image" alt=""></button>
+            <div class="j-photo-caption"><div class="j-caption"><time id="j-date"></time><h2 id="j-place"></h2><p id="j-title"></p></div></div>
+          </div>
+          <section class="j-card-rear" id="j-card-info" tabindex="-1" aria-labelledby="j-info-title" inert>
+            <img class="j-card-frost" id="j-info-image" alt="" decoding="async" />
+            <div class="j-card-scroll">
+              <p class="j-info-meta" id="j-info-meta"></p>
+              <h2 id="j-info-title"></h2>
+              <p id="j-info-caption" hidden></p>
+              <div id="j-info-facts"></div>
+            </div>
+            <div class="j-card-actions">
+              <button type="button" id="j-card-return">{ui("返回照片")}</button>
+              <button type="button" id="j-card-view">{ui("查看大图")}</button>
+            </div>
+          </section>
+        </div>
+      </div>
       <div class="j-arc" aria-label={ui("按拍摄日期切换")}></div>
     </section>
   </div>

@@ -48,7 +48,21 @@ class MediaRepository:
         from ..home import persistent_daily
         return persistent_daily(self.db, day, limit)
 
-    def serialize(self, row, admin=False):
+    def serialize_public(self, rows):
+        album_ids = {row['id']: [] for row in rows}
+        ids = list(album_ids)
+        # Stay below SQLite's host-parameter limit even for a full footprint export.
+        for start in range(0, len(ids), 500):
+            batch = ids[start:start + 500]
+            marks = ','.join('?' for _ in batch)
+            links = self.db.all(
+                'SELECT ap.photo_id,ap.album_id FROM album_photos ap JOIN albums a ON a.id=ap.album_id '
+                f'WHERE a.published=1 AND a.archived_at IS NULL AND ap.photo_id IN ({marks})', batch)
+            for link in links:
+                album_ids[link['photo_id']].append(link['album_id'])
+        return [self.serialize(row, album_ids=album_ids[row['id']]) for row in rows]
+
+    def serialize(self, row, admin=False, *, album_ids=None):
         result = {k: row[k] for k in ('id','slug','title','caption','alt','featured','published','position','processing','width','height','created','category')}
         result['tags'] = json.loads(row['tags'])
         exif=json.loads(row['exif'])
@@ -81,7 +95,7 @@ class MediaRepository:
             if width >= row['width']:
                 break
         result['srcset'] = ', '.join(sizes)
-        result['album_ids'] = [x['album_id'] for x in self.db.all('SELECT ap.album_id FROM album_photos ap JOIN albums a ON a.id=ap.album_id WHERE ap.photo_id=? AND a.archived_at IS NULL'+('' if admin else ' AND a.published=1'), (row['id'],))]
+        result['album_ids'] = album_ids if album_ids is not None else [x['album_id'] for x in self.db.all('SELECT ap.album_id FROM album_photos ap JOIN albums a ON a.id=ap.album_id WHERE ap.photo_id=? AND a.archived_at IS NULL'+('' if admin else ' AND a.published=1'), (row['id'],))]
         if admin:
             result.update({k: row[k] for k in ('original_name','sha256','size','error')})
         return result

@@ -34,11 +34,13 @@ class ContentService:
             members.setdefault(member['album_id'],[]).append(member)
         for row in rows:
             row.update(summarize(members.get(row['id'],[])))
-            photos=self.media.list(admin=admin,album_id=row['id'])
-            row['count']=self.db.one('SELECT COUNT(*) AS n FROM album_photos ap JOIN photos p ON p.id=ap.photo_id WHERE ap.album_id=? AND p.deleted IS NULL'+('' if admin else " AND p.published=1 AND p.processing='ready'"),(row['id'],))['n']
-            cover=next((x for x in photos if x['id']==row['cover_id'] and x['processing']=='ready'),None)
-            if not cover:
-                cover=next((x for x in photos if x['processing']=='ready'),None)
+            row['count']=len(members.get(row['id'],[]))
+            cover=self.db.one(
+                "SELECT p.* FROM album_photos ap JOIN photos p ON p.id=ap.photo_id "
+                "WHERE ap.album_id=? AND p.deleted IS NULL AND p.processing='ready' "
+                + ("" if admin else "AND p.published=1 ")
+                + "ORDER BY CASE WHEN p.id=? THEN 0 ELSE 1 END,ap.position,p.position,p.created DESC LIMIT 1",
+                (row['id'],row['cover_id']))
             row['cover']=self.media.serialize(cover,admin) if cover else None
         return rows
 

@@ -58,24 +58,28 @@ export function setupJourney({imageURL,openPhoto,translatePlace}) {
   function showFront() {
     if (card.dataset.flipped !== 'true') return;
     const restoreFocus=rear.contains(document.activeElement);
-    card.dataset.flipped='false';
+    card.dataset.flipped='false';motion.flip(false);
     rear.inert=true;
     front.inert=false;
     trigger.setAttribute('aria-expanded','false');
     if (restoreFocus) trigger.focus({preventScroll:true});
   }
+  let preparedInfo;
   function showInfo() {
     const p=current();
     if (!p) return;
-    const preview=document.querySelector('.j-slide.current img');
-    $('j-info-image').src=preview?.currentSrc || preview?.src || imageURL(p,480);
-    $('j-info-meta').textContent=[day(p),translatePlace(label(p)),p.geo?.status==='approximate'?ui('地点推测'):''].filter(Boolean).join(' · ');
-    $('j-info-title').textContent=p.title;
-    $('j-info-caption').textContent=p.caption || '';
-    $('j-info-caption').hidden=!p.caption;
-    $('j-info-facts').innerHTML=photoFacts(p);
+    if(preparedInfo!==p){
+      const preview=document.querySelector('.j-slide.current img');
+      $('j-info-image').src=preview?.currentSrc || preview?.src || imageURL(p,480);
+      $('j-info-meta').textContent=[day(p),translatePlace(label(p)),p.geo?.status==='approximate'?ui('地点推测'):''].filter(Boolean).join(' · ');
+      $('j-info-title').textContent=p.title;
+      $('j-info-caption').textContent=p.caption || '';
+      $('j-info-caption').hidden=!p.caption;
+      $('j-info-facts').innerHTML=photoFacts(p);
+      preparedInfo=p;rear.dataset.prepared='';
+    }
     rear.querySelector('.j-card-scroll').scrollTop=0;
-    card.dataset.flipped='true';
+    card.dataset.flipped='true';motion.flip(true);
     trigger.setAttribute('aria-expanded','true');
     rear.inert=false;
     front.inert=true;

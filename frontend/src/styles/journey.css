@@ -43,10 +43,10 @@ html[data-theme=dark] .journey{--paper:#1e2824;--ink:#f0ece1;--muted:#bdc6b8;--a
 .j-ticks i{
   --delta:calc(var(--at) - var(--lens-index,0));
   --distance:max(var(--delta),calc(0 - var(--delta)));
-  --size:max(.14,calc(1 - .42 * var(--distance)),calc(.82 - .24 * var(--distance)),calc(.74 - .2 * var(--distance)));
-  width:1px;height:25px;background:currentColor;
+  --size:max(.22,calc(1 - .42 * var(--distance)),calc(.82 - .24 * var(--distance)),calc(.74 - .2 * var(--distance)));
+  width:2px;height:25px;background:currentColor;border-radius:1px;
   transform:scaleY(var(--size));
-  opacity:max(.24,calc(1 - .46 * var(--distance)),calc(.83 - .29 * var(--distance)));
+  opacity:max(.52,calc(1 - .46 * var(--distance)),calc(.83 - .29 * var(--distance)));
 }
 .j-rail-tip{
   position:absolute;z-index:3;top:-2px;left:var(--progress,0%);transform:translateX(var(--tip-offset,0%));
@@ -59,7 +59,7 @@ html[data-theme=dark] .journey{--paper:#1e2824;--ink:#f0ece1;--muted:#bdc6b8;--a
 .j-groove .j-scale-labels{opacity:calc(1 - var(--tip-visible,0))}
 .j-groove:has(input:disabled) .j-rail-tip{display:none}
 @media(prefers-reduced-motion:no-preference){.j-rail-tip{transition:opacity .12s}}
-.j-needle{position:absolute;top:50%;left:var(--progress,0%);width:2px;height:25px;border-radius:1px;transform:translate(-50%,-50%);background:var(--ink)}
+.j-needle{position:absolute;top:50%;left:var(--progress,0%);width:3px;height:25px;border-radius:2px;transform:translate(-50%,-50%);background:var(--ink)}
 .j-groove input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}
 .j-timeline input:focus,.j-timeline .j-steps button:focus{outline:none;box-shadow:none}
 .j-groove:has(input:focus-visible) .j-needle::after{content:"";position:absolute;left:-2px;top:0;width:6px;height:2px;background:currentColor}
@@ -110,7 +110,7 @@ html[data-theme=dark] body[data-page] .journey{--muted:#b3b3b8}
 .j-hero #j-open{touch-action:none;user-select:none;isolation:isolate;cursor:grab;overflow:hidden;background:var(--soft);clip-path:ellipse(112% 124% at 112% 50%);inset:3% 2.5% 3% 5%;width:92.5%;height:94%}
 .j-hero #j-open.dragging{cursor:grabbing}.j-hero #j-open:focus-visible{clip-path:none}
 .j-hero #j-image,.j-film,.j-slide,.j-slide img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;max-width:none;pointer-events:none;user-select:none}
-.j-hero #j-image{color:transparent}.j-film,.j-slide{overflow:hidden}.j-slide{will-change:transform}.j-slide img{will-change:transform}
+.j-hero #j-image{color:transparent}.j-film,.j-slide{overflow:hidden}
 
 .j-caption{left:18%;bottom:8%;color:white}.j-caption h2{font-size:clamp(44px,5vw,86px);font-weight:500}
 .j-arc{left:0;top:17%;height:62%;width:14%;min-width:55px;border:0;overflow:hidden}
@@ -128,11 +128,8 @@ html[data-theme=dark] body[data-page] .journey{--muted:#b3b3b8}
 }
 .j-arc button,.j-arc button[aria-current=true]{left:clamp(2px,.7vw,12px);right:auto;transform-origin:left center;background:transparent}
 .j-arc:after{left:clamp(42px,4.5vw,65px);right:auto}
-@keyframes j-drift{from{scale:1;translate:0 0}to{scale:1.055;translate:-.55% .3%}}
 @keyframes j-pin-ring{0%{scale:.82;opacity:.42}80%,100%{scale:1.44;opacity:0}}
 @media(prefers-reduced-motion:no-preference){
- .j-slide.current img{animation:j-drift 12s ease-in-out alternate infinite}
- .j-film{transform:translate(var(--look-x,0px),var(--look-y,0px)) scale(1.012);transition:transform .55s cubic-bezier(.2,.72,.24,1)}
  .j-pin.active:before{content:"";position:absolute;inset:-3px;border:1px solid var(--accent);border-radius:4px;animation:j-pin-ring 3.2s ease-out infinite;pointer-events:none}
 }
 /* Reserve the bottom row for navigation so that its hit targets cannot cover a map pin. */
@@ -197,8 +194,13 @@ html[data-theme=dark] body[data-page] .journey{--muted:#b3b3b8}
 
 /* The date index and photo have disjoint hit areas, including during the entrance animation. */
 .journey{--date-lane:clamp(52px,4.1vw,66px)}
-.j-hero{--photo-rx:1.12;--photo-ry:.82;--photo-text-inset:24%}
-.j-card{position:absolute;inset:0 0 0 var(--date-lane);perspective:1400px}
+.j-hero{
+  --photo-rx:1.12;--photo-ry:.82;--photo-text-inset:24%;
+  --bottle-ellipse:calc(var(--photo-rx)*100%) calc(var(--photo-ry)*100%) at calc(var(--photo-rx)*100%) 50%;
+  --photo-edge:ellipse(var(--bottle-ellipse));
+
+}
+.j-card{position:absolute;inset:0 -8px 0 var(--date-lane);perspective:1400px}
 .j-hero .j-card #j-open,.j-card .j-photo-caption{inset:0}
 .j-hero #j-open{width:auto;height:auto;transform-origin:left center}
 .j-hero .j-arc{display:block;left:0;top:50%;transform:translateY(-50%);height:clamp(min(90%,158px),61.8%,320px);width:var(--date-lane);min-width:0;z-index:1;overflow:visible}
@@ -212,7 +214,20 @@ html[data-theme=dark] body[data-page] .journey{--muted:#b3b3b8}
 
 }
 
-.j-hero #j-open,.j-hero #j-open:focus-visible,.j-photo-caption,.j-card-rear{clip-path:ellipse(calc(var(--photo-rx)*100%) calc(var(--photo-ry)*100%) at calc(var(--photo-rx)*100%) 50%)}
+.j-hero #j-open,.j-hero #j-open:focus-visible,.j-photo-caption,.j-card-rear{clip-path:var(--photo-edge)}
+/* Only the photograph is refracted. The caption and controls stay on the surface. */
+.j-glass-optics{position:absolute;width:0;height:0;pointer-events:none}
+.j-hero .j-card #j-open{background:transparent}
+.j-bottled-print,.j-card .j-photo-caption{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.j-bottled-print[data-refract]{
+  /* Source pixels beyond the silhouette supply the part of the print wrapping behind it. */
+  inset:-3% -4%;transform:translateZ(0);filter:url(#j-glass-refraction);
+}
+.j-card::after{
+  content:"";position:absolute;inset:0;clip-path:var(--photo-edge);pointer-events:none;
+  background:var(--glass-reflection,none) center/108% 106% no-repeat,
+    radial-gradient(ellipse var(--bottle-ellipse),transparent 97.8%,#d2eded12 99%,#f0ffff85 99.84%,#65868866 100%);
+}
 .j-hero .j-arc button,.j-hero .j-arc button[aria-current=true]{transform-origin:right center}
 .j-hero .j-arc:after{width:4px;right:1px}
 @keyframes j-enter{from{opacity:0}to{opacity:1}}
@@ -238,16 +253,39 @@ html[data-theme=dark] body[data-page] .journey{--muted:#b3b3b8}
 }
 
 .j-card-rotor,.j-card-front,.j-card-rear{position:absolute;inset:0}
-.j-card-rotor{transform-style:preserve-3d;transition:transform .52s cubic-bezier(.22,.7,.2,1)}
-.j-card[data-flipped=true] .j-card-rotor{transform:rotateY(180deg)}
-.j-card-front,.j-card-rear{-webkit-backface-visibility:hidden;backface-visibility:hidden}
-.j-card-front{transform:rotateY(0deg)}
+/* The film rolls around the bottle's horizontal axis under a stationary aperture. */
+.j-card{clip-path:var(--photo-edge)}
+.j-card-front{z-index:1;pointer-events:none}
+.j-card[data-flipped=true] .j-card-front #j-open{pointer-events:none}
+.j-facet{
+  position:absolute;left:0;top:0;width:100%;height:calc(var(--facet-height) + 2px);
+  transform-origin:top left;overflow:hidden;pointer-events:none;
+}
+.j-facet i{
+  position:absolute;left:0;width:100%;background:var(--print-source) center/cover no-repeat;
+}
+.j-slide img,.j-bottled-print[data-ready] #j-image{visibility:hidden}
+.j-photo-caption{opacity:calc(1 - var(--photo-turn,0))}
+@media(prefers-reduced-motion:no-preference){
+  .j-caption-copy{transform:translateX(calc(var(--photo-turn,0) * clamp(52px,9vw,120px)))}
+}
+.j-hero .j-card #j-open,.j-card .j-photo-caption,.j-card .j-card-rear{clip-path:none}
 .j-card-rear{
-  transform:rotateY(180deg);display:flex;flex-direction:column;isolation:isolate;
+  visibility:hidden;
+  display:flex;flex-direction:column;isolation:isolate;
   padding:clamp(12px,3vh,36px) clamp(12px,4%,40px) clamp(8px,2vh,24px) calc(var(--photo-text-inset) + 12px);
   background:#18202a;color:white;overflow:hidden;outline:none;
 }
-.j-card-frost{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;transform:scale(-1.12,1.12);filter:blur(14px);pointer-events:none}
+.j-card-rear[data-prepared]{visibility:visible}
+.j-card-rear .j-card-scroll,.j-card-rear .j-card-actions{
+  opacity:var(--photo-turn,0);
+}
+@media(prefers-reduced-motion:no-preference){
+  .j-card-rear .j-card-scroll,.j-card-rear .j-card-actions{
+    transform:translateY(calc((1 - var(--photo-turn,0)) * clamp(20px,3vh,32px)));
+  }
+}
+.j-card-frost{position:absolute;left:37.5%;top:37.5%;z-index:-2;width:25%;height:25%;object-fit:cover;transform:scale(-4.48,4.48);filter:blur(3.5px);pointer-events:none}
 .j-card-rear::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(155deg,#101820bd,#11181de8);pointer-events:none}
 .j-card-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;margin-block:auto;padding-block:6px;scrollbar-width:thin}
 .j-card-rear h2{font:600 clamp(22px,3vw,48px)/1.15 -apple-system,BlinkMacSystemFont,sans-serif;margin:8px 0 0;overflow-wrap:anywhere}
@@ -259,13 +297,13 @@ html[data-theme=dark] body[data-page] .journey{--muted:#b3b3b8}
 .j-card-actions button{min-height:40px;padding:6px 14px;border:1px solid #ffffff70;border-radius:24px;background:#17212a70;color:white;font-size:14px}
 .j-card-actions button:focus-visible{outline:2px solid white;outline-offset:-4px}
 @media(prefers-reduced-motion:reduce){
-  .j-card[data-flipped] .j-card-rotor,.j-card .j-card-rear{transition:none;transform:none}
+  .j-card .j-film,.j-card .j-card-rear,.j-card .j-photo-caption,.j-card .j-card-actions,.j-card .j-card-scroll{transition:none}
   .j-card[data-flipped=false] .j-card-rear,.j-card[data-flipped=true] .j-card-front{visibility:hidden}
 }
 
 /* The map is the canvas. Its open viewport also anchors the camera and map controls. */
 .journey{isolation:isolate;--float-surface:color-mix(in srgb,var(--paper) 96%,transparent)}
-.journey > .j-map-frame{position:absolute;inset:0;z-index:-1}
+.journey > .j-map-frame{position:absolute;inset:0 0 calc(0px - var(--map-footer-height,0px));z-index:-1}
 .j-stage,.j-cartography,.j-hero{background:transparent;pointer-events:none}
 .j-stage{grid-template-columns:max(245px,calc(38.2% - var(--date-lane))) minmax(0,1fr)}
 .j-cartography{border:0}
@@ -277,8 +315,14 @@ html[data-theme=dark] body[data-page] .journey{--muted:#b3b3b8}
   background:var(--float-surface);box-shadow:0 1px 6px rgb(0 0 0 / .10);
 }
 .j-map-header .j-tools button,.j-map-navigation select{pointer-events:auto}
-.j-map-header .j-tools button:not([data-active=true]),#j-place-slot select{background:var(--float-surface)}
-.j-map-header .j-tools button,.j-map-navigation select,#j-overview{box-shadow:0 2px 8px rgb(0 0 0 / .13)}
+.j-map-header .j-tools button:not([data-active=true]){background:var(--float-surface)}
+.j-map-header .j-tools button{box-shadow:0 2px 8px rgb(0 0 0 / .13)}
+#j-place-slot select,#j-overview{
+  background:color-mix(in srgb,var(--paper) 40%,transparent);color:var(--ink);
+  border-color:color-mix(in srgb,var(--ink) 32%,transparent);
+  text-shadow:0 0 3px var(--paper);
+}
+#j-place-slot option{background:var(--paper);color:var(--ink)}
 .j-map-window{position:relative;min-height:0}
 #j-map-status,#j-overview{pointer-events:auto}
 #j-map-status,#j-map-note{bottom:0;max-width:calc(100% - 76px)}
@@ -287,7 +331,7 @@ html[data-theme=dark] body[data-page] .journey{--muted:#b3b3b8}
 .j-map-frame .maplibregl-ctrl-bottom-right{bottom:var(--map-bottom,0px);right:var(--map-right,0px)}
 .j-map-frame .maplibregl-ctrl-group{display:grid;gap:5px;background:none;box-shadow:none}
 .j-map-frame .maplibregl-ctrl-group button{border:0;border-radius:5px;background-color:white;box-shadow:0 1px 4px #0004}
-.j-hero{margin:clamp(12px,3.2vh,38px) clamp(12px,1.8vw,32px) clamp(10px,2vh,24px) 0}
+.j-hero{margin:clamp(12px,3.2vh,38px) 0 clamp(10px,2vh,24px)}
 .j-card #j-open,.j-card-rear:not([inert]),.j-hero .j-arc{pointer-events:auto}
 .j-arc-band{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 .j-arc-band{filter:drop-shadow(-1px 2px 2px #10131838)}
@@ -308,9 +352,14 @@ html[data-theme=dark] .j-hero .j-arc button{color:#07090b}
   width:5px;height:2px;right:1px;background:#a44424;transform:translateY(-50%);
   box-shadow:0 1px 0 #fffa;
 }
-body[data-journey=on] .site-shell > .site-footer{display:none}
-.j-timeline{position:relative;align-self:center;border:0!important;border-radius:14px;
-  margin:0 clamp(8px,1.4vw,24px);background:var(--float-surface);box-shadow:0 2px 12px #0002}
+
+.j-timeline{position:relative;align-self:center;border:0!important;pointer-events:none;
+  margin:0 clamp(8px,1.4vw,24px);background:none;text-shadow:0 0 3px var(--paper),0 1px 2px var(--paper)}
+.j-timeline .j-groove,.j-steps button{pointer-events:auto}
+.j-timeline .j-steps button{background:none;border:0;backdrop-filter:none;text-shadow:inherit}
+.j-timeline .j-index small,.j-timeline .j-scale-labels{color:var(--ink)}
+.j-rail-tip{text-shadow:none}
+.j-needle,.j-ticks{filter:drop-shadow(0 1px 1px var(--paper))}
 @media(min-width:701px){
   .j-map-navigation{box-sizing:border-box;width:calc(max(305px,36vw) - 1px);max-width:100%}
 }
@@ -320,18 +369,11 @@ body[data-journey=on] .site-shell > .site-footer{display:none}
   .journey{--date-lane:49px;box-sizing:border-box;padding-bottom:max(4px,env(safe-area-inset-bottom))}
   .j-stage,.j-cartography{display:contents}
   .j-hero{
-    --dial-overlap:1;
-    --photo-edge:ellipse(calc(var(--photo-rx)*100%) calc(var(--photo-ry)*100%) at calc(var(--photo-rx)*100%) 50%);
-    margin:4px 8px 4px 0;
+    margin:4px 0;
   }
-  .j-card{z-index:2;clip-path:var(--photo-edge);background:var(--soft)}
-  /* A clipped 3D card can paint its reverse face through the photo in WebKit. */
-  .j-card-front[inert],.j-card-rear[inert]{opacity:0}
-  @media (prefers-reduced-motion:no-preference) {
-    .j-card-front,.j-card-rear{transition:opacity 0s .26s}
-  }
+  .j-card{z-index:2;clip-path:var(--photo-edge)}
   .j-hero .j-card #j-open{width:100%;height:100%;appearance:none}
-  .j-hero .j-card #j-open,.j-card .j-photo-caption,.j-card .j-card-rear{clip-path:none}
+  .j-hero .j-card #j-open,.j-card .j-card-rear{clip-path:none}
   .j-map-navigation{justify-self:center;align-self:center;width:max-content;max-width:100%;box-sizing:border-box;gap:6px;padding:0 8px}
   #j-place-slot{flex:0 1 auto;max-width:clamp(118px,42vw,180px)}
   #j-place-slot select,#j-overview{

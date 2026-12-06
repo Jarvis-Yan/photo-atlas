@@ -129,7 +129,7 @@ def create_app(config=None):
     def home(request:Request,response:Response):
         from .home import beijing_day
         day=beijing_day()
-        payload={'settings':content.settings(),'photos':[media.serialize(x) for x in media.daily_featured(day,12)],'albums':content.albums(),'posts':content.posts(),'total':12,'daily_date':day}
+        payload={'settings':content.settings(),'photos':media.serialize_public(media.daily_featured(day,12)),'albums':content.albums(),'posts':content.posts(),'total':12,'daily_date':day}
         payload['total']=len(payload['photos'])
         etag='"'+hashlib.sha256(json.dumps(payload,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()[:24]+'"'
         headers={'Cache-Control':'public, max-age=300, s-maxage=300, stale-while-revalidate=60','ETag':etag,'Vary':'Accept-Encoding'}
@@ -145,12 +145,12 @@ def create_app(config=None):
 
     @app.get('/api/public/catalog')
     def catalog(limit:int=Query(120,ge=1,le=500),offset:int=Query(0,ge=0),search:str=Query('',max_length=240),category:str=Query('',pattern='^(|人像|自然|城市|星空)$')):
-        return {'settings':content.settings(),'photos':[media.serialize(x) for x in media.list(limit=limit,offset=offset,search=search,category=category)],'albums':content.albums(),'posts':content.posts(),'total':media.count(search=search,category=category)}
+        return {'settings':content.settings(),'photos':media.serialize_public(media.list(limit=limit,offset=offset,search=search,category=category)),'albums':content.albums(),'posts':content.posts(),'total':media.count(search=search,category=category)}
 
     @app.get('/api/public/footprints')
     def footprints(category:str=Query('',pattern='^(|人像|自然|城市|星空)$'),search:str=Query('',max_length=240),limit:int=Query(500,ge=1,le=5000),offset:int=Query(0,ge=0)):
         rows=media.list(limit=limit,offset=offset,category=category,search=search)
-        photos=[media.serialize(row) for row in rows]
+        photos=media.serialize_public(rows)
         return {'photos':photos,'total':media.count(category=category,search=search),'attribution':'GeoNames · CC BY 4.0'}
 
     @app.get('/api/admin/library')
@@ -246,7 +246,7 @@ def create_app(config=None):
     def public_album(identifier:str,limit:int=Query(120,ge=1,le=500),offset:int=Query(0,ge=0)):
         from .content.albums import resolve
         album=resolve(db,identifier,public=True)
-        return {'album':album,'photos':[media.serialize(x) for x in media.list(album_id=album['id'],limit=limit,offset=offset)],'total':media.count(album_id=album['id'])}
+        return {'album':album,'photos':media.serialize_public(media.list(album_id=album['id'],limit=limit,offset=offset)),'total':media.count(album_id=album['id'])}
 
     @app.get('/api/public/posts/{identifier}')
     def public_post(identifier:str):

@@ -28,9 +28,15 @@ html[data-theme="dark"] body[data-page]:not([data-page="admin"]) {
   --blue-strong: #80bcff;
   --bar-material: rgb(16 16 17 / .9);
 }
-body[data-page]:not([data-page="footprints"],[data-page="admin"]) .site-shell {
-  max-width: 1296px;
-  padding-inline: max(clamp(16px, 4vw, 48px), env(safe-area-inset-left)) max(clamp(16px, 4vw, 48px), env(safe-area-inset-right));
+body[data-page]:not([data-page="admin"]) .site-shell {
+  --outer-margin: max(0px, (100vw - 1296px) / 2);
+  --edge-left: max(clamp(16px, 4vw, 48px), env(safe-area-inset-left));
+  --edge-right: max(clamp(16px, 4vw, 48px), env(safe-area-inset-right));
+  --content-left: calc(var(--outer-margin) + var(--edge-left));
+  --content-right: calc(var(--outer-margin) + var(--edge-right));
+  padding-top: 0;
+  max-width: none;
+  padding-inline: var(--content-left) var(--content-right);
 }
 body[data-page]:not([data-page="admin"]) .site-header.glass {
   position: sticky;
@@ -39,6 +45,8 @@ body[data-page]:not([data-page="admin"]) .site-header.glass {
   min-height: 60px;
   gap: 12px;
   padding: max(4px, env(safe-area-inset-top)) 0 4px;
+  margin-inline: calc(0px - var(--content-left)) calc(0px - var(--content-right));
+  padding-inline: var(--edge-left) var(--edge-right);
   border: 0;
   border-radius: 0;
   background: var(--bar-material);
@@ -54,9 +62,9 @@ body[data-page] .brand span { display: none; }
 body[data-page] .site-header nav { margin-inline: 12px auto; gap: clamp(2px, .7vw, 12px); }
 body[data-page] .site-header nav a {
   display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px;
-  padding: 8px; border: 0; border-radius: 0; color: var(--muted); font-size: .875rem; background: transparent;
+  padding: 8px; border: 0; border-radius: 0; color: var(--muted); font-size: .875rem; font-weight: 500; background: transparent;
 }
-body[data-page] .site-header nav a:is(.active,[aria-current="page"]) { color: var(--text); font-weight: 600; text-decoration: underline; text-underline-offset: 7px; }
+body[data-page] .site-header nav a:is(.active,[aria-current="page"]) { color: var(--text); text-decoration: underline; text-underline-offset: 7px; }
 body[data-page] .site-header nav a::after { display: none; }
 body[data-page="home"] #collection { margin: var(--section-gap) 0 20px; scroll-margin-top: 140px; }
 body[data-page="home"] .collection-title-row h2 { font-size: var(--section-title-size); font-weight: 600; letter-spacing: -.025em; }
@@ -78,7 +86,7 @@ body[data-page] :is(.album-card,.journal-empty-work) img { border-radius: var(--
 body[data-page] .page-heading.collection-page-heading { margin-block: clamp(40px, 5vw, 80px) 32px; }
 body[data-page] :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
 @media (max-width: 734px) {
-  body[data-page]:not([data-page="admin"]) .site-header.glass { position: relative; flex-wrap: wrap; gap: 4px 8px; }
+  body[data-page]:not([data-page="admin"]) .site-header.glass { flex-wrap: wrap; gap: 4px 8px; }
   body[data-page] .site-header .brand { margin-right: auto; }
   body[data-page] .site-header > .icon-button { margin-left: 0; }
   body[data-page] .site-header nav { order: 3; width: 100%; justify-content: space-between; gap: 0; flex-wrap: wrap; }

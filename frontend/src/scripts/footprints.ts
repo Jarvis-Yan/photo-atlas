@@ -1,3 +1,5 @@
+import {setupJourney} from './journey/journey.js';
+import {photoAtlas} from './photo-atlas-overview';
 import {flipMarkup,installPhotoFlip,preparePhotoFlip} from './photo-flip';
 import {installGlassButtons} from './glass-button';
 import {placeReference} from '../../../miniprogram/utils/place-reference.js';
@@ -9,7 +11,7 @@ import type * as maplibregl from 'maplibre-gl';
 import type {GeoJSONSource} from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {api,escaped as esc,notice,errorText,type Photo} from './api';
-import {photoYear,located,filterPhotos,placeGroups,visitGroups,visitTitle,visitLabel,dayTitle,dateLabel,scrollForTimeline,displayedHeadingIndex,dateTimeline,timelineForScroll,type AtlasFilter} from './footprints-model';
+import {photoYear,located,filterPhotos,placeGroups,visitGroups,visitPlace,visitLabel,dayTitle,dateLabel,scrollForTimeline,displayedHeadingIndex,dateTimeline,timelineForScroll,type AtlasFilter} from './footprints-model';
 
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
 const params=new URLSearchParams(location.search);
@@ -37,6 +39,21 @@ const contextPreviews=new PreviewLoader(el('atlas-preview'),2,1);
 let photoStops:Array<{key:string;id:string;top:number;left:number}>=[];
 let searchTimer:ReturnType<typeof setTimeout>;
 const progress=el<HTMLInputElement>('atlas-time-progress'),rail=el('atlas-time-rail'),story=el('atlas-story');
+const overview=photoAtlas(el('atlas-overview'),selectPlace);
+const mapSwitch=el<HTMLButtonElement>('atlas-map-switch');
+let detailRequested=false;
+mapSwitch.onclick=()=>{
+  const detail=mapSwitch.getAttribute('aria-expanded')!=='true';
+  mapSwitch.setAttribute('aria-expanded',String(detail));
+  mapSwitch.textContent=detail ? mapSwitch.dataset.overviewLabel! : mapSwitch.dataset.detailLabel!;
+  mapSwitch.closest('.atlas-map-column')!.toggleAttribute('data-detail',detail);
+  if(detail && detailRequested && !mapReady && !el('atlas-map-error').hidden){
+    map?.remove();map=null;detailRequested=false;
+    el('atlas-map-error').hidden=true;el('atlas-map-loading').hidden=false;
+  }
+  if(detail && !detailRequested){detailRequested=true;void initMap()}
+  else if(detail){map?.resize();needsFit=true;fitMap()}
+};
 publicNavigation.useScrollContainer(story);
 const footer=document.querySelector<HTMLElement>('.site-footer');
 if(footer)story.append(footer);
@@ -90,7 +107,7 @@ function renderGallery():void {
   const unknown=shown.filter(photo=>!photoYear(photo)).length;
   el('atlas-result-count').textContent=`${shown.length} 张作品${unknown?' · '+unknown+' 张日期待补充':''}`;
   groups=visitGroups(shown);timeKeys=[...groups.keys()];
-  el('atlas-gallery').innerHTML=shown.length?[...groups].map(([key,list],index)=>`<section class="atlas-day-group" id="day-${key}" aria-labelledby="day-title-${key}"><div class="atlas-day-heading"><h3 id="day-title-${key}">${esc(visitTitle(key))}</h3><span>${list.length} 张作品</span></div><div class="atlas-work-grid">${list.map((photo,i)=>card(photo,key,index===0&&i===0,i===0)).join('')}</div></section>`).join(''):'<div class="atlas-empty"><p>没有符合当前筛选的作品。</p><button type="button" class="atlas-text-button" data-reset>清除筛选，浏览全部作品</button></div>';
+  el('atlas-gallery').innerHTML=shown.length?[...groups].map(([key,list],index)=>`<section class="atlas-day-group" id="day-${key}" aria-labelledby="day-title-${key}"><div class="atlas-day-heading"><div class="atlas-visit-meta">${esc(dayTitle(key))} · ${list.length}${' 张作品'}</div><h3 id="day-title-${key}">${esc(visitPlace(key)||'地点待补充')}</h3></div><div class="atlas-work-grid">${list.map((photo,i)=>card(photo,key,index===0&&i===0,i===0)).join('')}</div></section>`).join(''):'<div class="atlas-empty"><p>没有符合当前筛选的作品。</p><button type="button" class="atlas-text-button" data-reset>清除筛选，浏览全部作品</button></div>';
 }
 function renderContext():void {
   const photo=shown.find(item=>item.id===mapPhotoId);
@@ -98,6 +115,7 @@ function renderContext():void {
   el('atlas-preview').innerHTML=mapOverview
     ?`<div class="atlas-overview-mark" aria-hidden="true">◎</div><div><h2>全部足迹</h2><p>${placeGroups(shown).size} 个地点 · ${shown.length} 张作品</p><p class="atlas-context-title">${minYear}—${maxYear}</p></div>`
     :photo?`<a href="${photoLink(photo)}" data-photo="${esc(photo.id)}" aria-label="查看当前作品：${esc(photo.title)}">${image(photo,'80px')}</a><div><h2>${dayTitle(mapDayKey)}</h2><p>${esc(place)}${uncertainty(photo)}</p><p class="atlas-context-title">${esc(photo.title)}</p></div>`:'';
+  overview.highlight(mapOverview ? filter.place : photo?.geo?.label||'');
   contextPreviews.watch();
   const area=placeReference(photo);
   el('atlas-location-note').hidden=mapOverview||!photo||located(photo);
@@ -112,8 +130,9 @@ function renderRail():void {
 function readingOffset():number {return innerWidth<=900?16:20}
 function contentTop(node:HTMLElement):number {return node.getBoundingClientRect().top-story.getBoundingClientRect().top+story.scrollTop}
 function syncAtlasLayout():void {
-  const viewport=window.visualViewport;
-  rail.style.setProperty('--rail-center',((viewport?.offsetTop||0)+(viewport?.height||innerHeight)/2)+'px');
+  const bounds=story.getBoundingClientRect();
+  rail.style.setProperty('--rail-center',(bounds.top+bounds.height/2)+'px');
+  rail.style.setProperty('--rail-height',Math.min(360,bounds.height*.58)+'px');
   document.body.style.setProperty('--atlas-header-height',document.querySelector<HTMLElement>('.site-header')!.offsetHeight+'px');
   map?.resize();queueMeasure();
 }
@@ -178,7 +197,12 @@ function seekProgress(value:number):void {
 }
 function render():void {
   if(!loaded)return;cancelSnap();
-  shown=filterPhotos(photos,filter);updateControls();renderGallery();el('atlas-gallery').querySelectorAll<HTMLElement>('.atlas-work').forEach(preparePhotoFlip);previews.watch();renderRail();
+  shown=filterPhotos(photos,filter);updateControls();renderGallery();journey.show([...groups.values()].flat());el('atlas-gallery').querySelectorAll<HTMLElement>('.atlas-work').forEach(preparePhotoFlip);previews.watch();renderRail();
+  overview.setPlaces([...placeGroups(shown)].flatMap(([label,list])=>{
+    const photo=list.find(located);
+    if(!photo?.geo)return [];
+    return [{label,name:label,longitude:photo.geo.longitude!,latitude:photo.geo.latitude!,image:browsingImage(photo,160).src}];
+  }));
   el('atlas-map-panel').hidden=!shown.length;el('atlas-retry').hidden=true;
   if(shown.length){currentKey=timeKeys[0];currentPhotoId=groups.get(currentKey)![0].id;document.getElementById('work-'+currentPhotoId)?.setAttribute('aria-current','true');needsFit=true;requestAnimationFrame(()=>{syncAtlasLayout();measureTimeline();commitMapSelection();publicNavigation.restore()})}
   else {currentKey='';currentPhotoId='';timeStops=[];photoStops=[]}
@@ -227,6 +251,7 @@ function paintMap():void {
   map.setPaintProperty('atlas-places','circle-color',['case',['get','selected'],selected,['get','approximate'],'#9c723b',accent]);
   map.setPaintProperty('atlas-place-counts','text-color',text);
 }
+new MutationObserver(()=>paintMap()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 async function initMap():Promise<void> {
   try{
     // Fetch and render the photo timeline independently of the larger map engine.
@@ -264,7 +289,7 @@ async function initMap():Promise<void> {
         map.on('mouseleave',layer,()=>{if(map)map.getCanvas().style.cursor=''});
       }
     });
-    new MutationObserver(()=>paintMap()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+
   }catch{el('atlas-map-loading').hidden=true;el('atlas-map-error').hidden=false}
 }
 
@@ -288,6 +313,7 @@ async function load():Promise<void> {
     el('atlas-stats').textContent=[`${placeGroups(photos).size} 个地点`,`${photos.length} 张作品`,range].filter(Boolean).join(' · ');
     loaded=true;render();syncUrl();
   }catch(error){
+    journey.failed();
     el('atlas-result-count').textContent='摄影足迹暂未加载完成。';el('atlas-preview').innerHTML='<p class="atlas-context-loading">照片暂未加载，请重新加载。</p>';el('atlas-retry').hidden=false;notice(errorText(error),true);
   }finally{loading=false}
 }
@@ -339,4 +365,9 @@ new ResizeObserver(syncAtlasLayout).observe(document.querySelector('.site-header
 const advanced=el<HTMLDetailsElement>('atlas-advanced');
 document.addEventListener('click',event=>{if(!advanced.contains(event.target as Node))advanced.open=false});
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&advanced.open){advanced.open=false;advanced.querySelector('summary')?.focus()}});
-syncAtlasLayout();void initMap();void load();
+const journey = setupJourney({
+  translatePlace: (place:string)=>place,
+  openPhoto: (photos:Photo[],index:number) => document.dispatchEvent(new CustomEvent('photo-atlas:open-photo',{detail:{photos,index,pure:true}})),
+  imageURL: (photo:Photo,width:number) => clearPreview(photo,width).src
+});
+syncAtlasLayout();void load();

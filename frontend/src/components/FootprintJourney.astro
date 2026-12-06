@@ -1,0 +1,54 @@
+---
+import '../styles/journey.css';
+import {label} from '../scripts/journey/labels.js';
+interface Props {
+  locale?: string;
+  cover?: {id: string; src: string; date: string; place: string; title: string};
+}
+const {locale = 'zh-CN', cover} = Astro.props;
+const ui = (text: string) => label(text, locale);
+---
+<script is:inline>document.body.dataset.journey = 'on';</script>
+<section class="journey" data-cover={cover?.id} data-poster={cover?.src} aria-label={ui("摄影足迹")}>
+  <div class="j-stage">
+    <section class="j-cartography" aria-label={ui("旅行路线地图")}>
+      <div class="j-map-header"><header class="j-heading"><h1>{ui("摄影足迹")}</h1><p id="j-stats">{ui("正在读取作品…")}</p></header>
+        <div class="j-tools"><button id="j-filter" aria-haspopup="dialog">{ui("筛选")}</button><button id="j-records">{ui("拍摄记录")}</button></div></div>
+      <div class="j-map-frame"><div id="j-legacy-map" aria-label={ui("摄影足迹地图")}></div><button id="j-map-status" disabled>{ui("地图加载中…")}</button><span id="j-map-note" hidden></span></div>
+      <nav class="j-map-navigation" aria-label={ui("地点导航")}>
+        <div id="j-place-slot"><svg class="j-place-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" aria-hidden="true"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.25"/></svg></div>
+        <button type="button" id="j-overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/><circle cx="12" cy="12" r="2"/></svg>{ui("返回全图")}</button>
+      </nav>
+    </section>
+    <section class="j-hero">
+      <button id="j-open" aria-label={ui("打开当前照片")}><img id="j-image" alt=""></button>
+      <div class="j-photo-caption"><div class="j-caption"><time id="j-date"></time><h2 id="j-place"></h2><p id="j-title"></p></div></div>
+      <div class="j-arc" aria-label={ui("按拍摄日期切换")}></div>
+    </section>
+  </div>
+  <section class="j-timeline" aria-label={ui("拍摄时间轴")}>
+    <div class="j-index"><span id="j-current">—</span><small id="j-total"></small></div>
+    <div class="j-scale"><div class="j-groove">
+      <div class="j-scale-labels" aria-hidden="true"></div>
+      <div class="j-ruler" aria-hidden="true"><div class="j-ticks"></div><i class="j-needle"></i></div>
+      <span class="j-rail-tip" aria-hidden="true"></span><input type="range" min="0" max="0" value="0" step="1" id="j-range" aria-label={ui("按拍摄时间浏览照片")} disabled>
+    </div></div>
+    <div class="j-steps"><button id="j-prev" aria-label={ui("上一张照片")}>←</button><button id="j-next" aria-label={ui("下一张照片")}>→</button></div>
+  </section>
+  <div id="j-empty" hidden role="status"><p>{ui("没有符合当前筛选的作品。")}</p><button id="j-reset">{ui("清除筛选")}</button></div>
+</section>
+<button id="j-back" hidden>{ui("返回路线")}</button>
+
+<dialog id="j-dialog"><div class="j-dialog-head"><h2>{ui("筛选足迹")}</h2><button id="j-close">{ui("完成")}</button></div><div id="j-fields"></div><p id="j-filter-count"></p></dialog>
+
+{cover && <script define:vars={{cover}}>
+  if (!location.search) {
+    const image = document.getElementById('j-image');
+    image.src = cover.src;
+    image.alt = cover.title;
+    image.dataset.id = cover.id;
+    document.getElementById('j-date').textContent = cover.date;
+    document.getElementById('j-place').textContent = cover.place;
+    document.getElementById('j-title').textContent = cover.title;
+  }
+</script>}

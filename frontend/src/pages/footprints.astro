@@ -1,13 +1,18 @@
 ---
+import FootprintJourney from '../components/FootprintJourney.astro';
 import Site from '../layouts/Site.astro';
 import '../styles/footprints.css';
 ---
 <Site page="footprints">
+  <FootprintJourney />
   <div class="atlas-page-layout">
     <div id="atlas-map-slot" class="atlas-map-slot">
+      <header class="atlas-intro"><h1 class="public-title">摄影足迹</h1><p id="atlas-stats" class="atlas-summary" aria-live="polite"></p></header>
     <section id="atlas-map-panel" class="atlas-map-panel" aria-label="摄影足迹地图与当前地点">
       <div class="atlas-map-card">
         <div class="atlas-map-column">
+          <div id="atlas-overview" class="atlas-overview" role="group" aria-label="足迹总览"><canvas aria-hidden="true"></canvas><div class="atlas-pins"></div></div>
+          <button type="button" id="atlas-map-switch" class="atlas-map-switch" aria-controls="atlas-map" aria-expanded="false" data-detail-label="详细地图" data-overview-label="足迹总览">详细地图</button>
           <div id="atlas-map" aria-label="摄影足迹地图"></div>
           <p id="atlas-map-loading" class="atlas-map-loading" role="status">地图加载中，可以先浏览照片。</p>
           <p id="atlas-map-error" class="atlas-map-error" hidden>地图暂未加载，仍可沿时间浏览照片。</p>
@@ -22,14 +27,11 @@ import '../styles/footprints.css';
     </section>
     </div>
     <div id="atlas-story" class="atlas-story" role="region" aria-label="按时间浏览摄影作品" tabindex="0">
-  <section class="atlas-intro">
-    <div><h1 class="public-title">摄影足迹</h1><p>拖动右侧刻度浏览时间，停下后查看拍摄地点。</p></div>
-    <p id="atlas-stats" class="atlas-summary" aria-live="polite"></p>
-  </section>
+
 
   <div class="atlas-toolbar" aria-label="足迹筛选">
     <label class="atlas-place-select"><span class="sr-only">拍摄地点</span><select id="atlas-place"><option value="">全部地点</option></select></label>
-    <label class="atlas-search-field"><span class="sr-only">搜索足迹</span><input id="atlas-search" type="search" maxlength="240" placeholder="地点、标题或标签"/></label>
+    <label class="atlas-search-field"><span class="sr-only">搜索足迹</span><input id="atlas-search" type="search" maxlength="240" placeholder="搜索足迹" title="地点、标题或标签"/></label>
     <details class="atlas-advanced" id="atlas-advanced">
       <summary>筛选</summary>
       <div class="atlas-advanced-panel">

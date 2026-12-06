@@ -58,15 +58,19 @@ export function journeyMotion({hero,rail,range,photoAt,length,describe,select,co
   const band = rail.querySelector('.j-drum');
   const grooves = rail.querySelector('.j-drum-grooves');
   let photoWidth=0,photoHeight=1,railHeight=0,railWidth=0;
+  const card=button.closest('.j-card');
+  let overlap=0;
   const radius=getComputedStyle(hero);
   const rx=parseFloat(radius.getPropertyValue('--photo-rx'));
   const ry=parseFloat(radius.getPropertyValue('--photo-ry'));
   const measureCurve=new ResizeObserver(()=>{
-    photoWidth=button.offsetWidth;photoHeight=button.offsetHeight||1;railHeight=rail.clientHeight;railWidth=rail.clientWidth;
+    const photo=card.getBoundingClientRect(), dial=rail.getBoundingClientRect();
+    photoWidth=photo.width;photoHeight=photo.height||1;railHeight=dial.height;railWidth=dial.width;
+    overlap=parseFloat(radius.getPropertyValue('--dial-overlap')) || 0;
     if (photoWidth && railWidth && railHeight) drawBand();
     if(length()&&active>=0)paint();
   });
-  measureCurve.observe(button);measureCurve.observe(rail);
+  measureCurve.observe(card);measureCurve.observe(rail);
   // Both sides of the date band follow the same ellipse as the edge of the photo.
   function curveX(y) {
     const fraction = y / (photoHeight * ry);
@@ -79,15 +83,19 @@ export function journeyMotion({hero,rail,range,photoAt,length,describe,select,co
     const bottom = railHeight / 2 - 1;
     const top = -bottom;
     const radius = 7;
-    const right = y => railWidth + curveX(y) - 1;
-    const left = y => right(y) - railWidth + 1;
+    const right = y => railWidth + curveX(y) + (overlap || -1);
+    const left = y => curveX(y);
     const y = offset => railHeight / 2 + offset;
     const arc = 'A' + photoWidth * rx + ' ' + photoHeight * ry + ' 0 0 ';
     const a = top + radius, b = bottom - radius;
+    // WebKit clips the filtered SVG at its viewport. Include the curved ends and stroke.
+    band.ownerSVGElement.style.width = Math.ceil(right(top) + 2) + 'px';
     band.setAttribute('d', [
       'M', left(a), y(a), 'Q', left(top), y(top), left(top)+radius, y(top),
-      'H', right(top)-radius, 'Q', right(top), y(top), right(a), y(a),
-      arc+'0', right(b), y(b), 'Q', right(bottom), y(bottom), right(bottom)-radius, y(bottom),
+      ...(overlap ? ['H', right(top), arc+'0', right(bottom), y(bottom)] : [
+        'H', right(top)-radius, 'Q', right(top), y(top), right(a), y(a),
+        arc+'0', right(b), y(b), 'Q', right(bottom), y(bottom), right(bottom)-radius, y(bottom)
+      ]),
       'H', left(bottom)+radius, 'Q', left(bottom), y(bottom), left(b), y(b),
       arc+'1', left(a), y(a), 'Z'
     ].join(' '));

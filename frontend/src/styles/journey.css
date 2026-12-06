@@ -212,7 +212,6 @@ body[data-journey=on] .site-header.glass{background:var(--bar-material)}
 .j-hero .j-arc:after{left:auto;right:6px;background:var(--ink)}
 
 @media(max-width:700px){
- .j-hero{--date-lane:60px}
  .j-hero #j-open{right:0}
  .j-hero .j-arc button,.j-hero .j-arc button[aria-current=true]{left:2px;font-size:11px}
  .j-hero .j-arc:after{right:4px;width:5px}
@@ -223,7 +222,7 @@ body[data-journey=on] .site-header.glass{background:var(--bar-material)}
 .j-hero .j-arc button,.j-hero .j-arc button[aria-current=true]{transform-origin:right center}
 .j-hero .j-arc:after{width:4px;right:1px}
 @keyframes j-enter{from{opacity:0}to{opacity:1}}
-@media(max-width:700px){.j-hero{--date-lane:49px}.j-map-navigation{column-gap:6px}}
+@media(max-width:700px){.j-map-navigation{column-gap:6px}}
 
 .j-photo-caption{position:absolute;z-index:1;display:flex;align-items:flex-end;pointer-events:none}
 .j-photo-caption .j-caption{
@@ -343,15 +342,53 @@ html[data-theme=dark] .j-hero .j-arc button{color:#07090b}
 body[data-journey=on] .site-shell > .site-footer{display:none}
 .j-timeline{position:relative;align-self:center;border:0!important;border-radius:14px;
   margin:0 clamp(8px,1.4vw,24px);background:var(--float-surface);box-shadow:0 2px 12px #0002}
-@media(max-width:700px) and (orientation:portrait){
-  .journey{grid-template-rows:minmax(150px,.382fr) 54px minmax(0,.618fr)}
-  .j-hero{margin:5px 8px max(8px,env(safe-area-inset-bottom)) 0}
-  .j-map-header{padding-top:6px}
-  .j-map-navigation{padding-block:4px}
-}
-@media(max-width:700px) and (orientation:landscape){
-  .j-stage{grid-template-columns:max(205px,calc(38.2% - var(--date-lane))) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
-}
 @media(min-width:701px){
   .j-map-navigation{box-sizing:border-box;width:calc(max(305px,36vw) - 1px);max-width:100%}
+}
+
+/* Phone footer: map navigation and scrubbing share the space below the photo. */
+@media (max-width:700px), (orientation:landscape) and (max-height:500px) and (max-width:960px) {
+  .journey{--date-lane:49px;box-sizing:border-box;padding-bottom:max(4px,env(safe-area-inset-bottom))}
+  .j-stage,.j-cartography{display:contents}
+  .j-hero{
+    --dial-overlap:1;
+    --photo-edge:ellipse(calc(var(--photo-rx)*100%) calc(var(--photo-ry)*100%) at calc(var(--photo-rx)*100%) 50%);
+    margin:4px 8px 4px 0;
+  }
+  .j-card{z-index:2;clip-path:var(--photo-edge);background:var(--soft)}
+  .j-hero .j-card #j-open{width:100%;height:100%;appearance:none}
+  .j-hero .j-card #j-open,.j-card .j-photo-caption,.j-card .j-card-rear{clip-path:none}
+  .j-map-navigation{justify-self:center;align-self:center;width:max-content;max-width:100%;box-sizing:border-box;gap:6px;padding:0 8px}
+  #j-place-slot{flex:0 1 auto;max-width:clamp(118px,42vw,180px)}
+  #j-place-slot select,#j-overview{
+    font-size:12px;min-height:44px;border:5px solid transparent;border-inline-width:0;
+    background-clip:padding-box;border-radius:14px;box-shadow:none;
+  }
+  #j-place-slot select{padding-inline:26px 22px}
+  .j-place-icon,#j-overview svg{width:14px;height:14px}
+  .j-place-icon{left:8px}
+  #j-place-slot::after{right:10px;width:5px;height:5px}
+  #j-overview{padding:0 9px;gap:4px}
+  .j-timeline{margin:0 8px;padding:0 6px;gap:6px;border-radius:10px}
+  .j-index{gap:3px}.j-index span{font-size:23px}
+  .j-scale-labels{font-size:10px}
+  .j-steps{gap:0}
+  .j-steps button{width:44px;height:44px;background:none;border:0;backdrop-filter:none}
+}
+@media (max-width:700px) and (orientation:portrait) {
+  .journey{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(96px,.382fr) minmax(0,.618fr) auto auto}
+  .j-map-header,.j-map-window,.j-hero,.j-timeline,.j-map-navigation{grid-column:1}
+  .j-map-header{grid-row:1;align-self:start;z-index:1;padding-top:6px}
+  .j-map-window{grid-row:1}
+  .j-hero{grid-row:2;margin-block:0}
+  .j-photo-caption .j-caption{padding-inline-start:max(var(--photo-text-inset),calc(38.2vw - var(--date-lane)))}
+  .j-map-navigation{grid-row:3;justify-self:stretch;width:auto;justify-content:space-between}
+  .j-timeline{grid-row:4}
+}
+@media (orientation:landscape) and (max-height:500px) and (max-width:960px),
+       (orientation:landscape) and (max-width:700px) {
+  /* Include the curved dial on the map side of the photo's dividing line. */
+  .journey{grid-template-columns:minmax(0,calc(38.2% - var(--date-lane))) var(--date-lane) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+  .j-map-header{grid-area:1/1}.j-map-window{grid-area:2/1}
+  .j-hero{grid-area:1/2/3/4}.j-map-navigation{grid-area:3/1/4/3}.j-timeline{grid-area:3/3}
 }

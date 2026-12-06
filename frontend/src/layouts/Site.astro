@@ -11,7 +11,7 @@ const {page='home'}=Astro.props;
 <!doctype html>
 <html lang="zh-CN">
 <head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><meta name="description" content="Photo Atlas：摄影作品、旅行相册与图文随笔"/><title>Photo Atlas</title><script is:inline>try{document.documentElement.dataset.theme=localStorage.getItem('photo-atlas-theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light')}catch{}</script></head>
-<body data-page={page}><a class="skip-link" href="#public-main">跳到主要内容</a>
+<body data-page={page} data-journey={page === 'footprints' ? 'on' : undefined}><a class="skip-link" href="#public-main">跳到主要内容</a>
 <div class="site-shell">
 <header class="site-header glass"><a class="brand" href="/">Photo Atlas<span>摄影与记录</span></a><nav aria-label="网站导航"><a href="/" data-astro-prefetch data-nav="home">作品</a><a href="/footprints/" data-astro-prefetch data-nav="footprints">足迹</a><a href="/albums/" data-astro-prefetch data-nav="albums">相册</a><a href="/journal/" data-astro-prefetch data-nav="journal">随笔</a><a href="/about/" data-astro-prefetch data-nav="about">关于</a></nav><button class="icon-button" data-theme-toggle aria-label="切换深浅色">◐</button></header>
 <main id="public-main"><slot/></main>

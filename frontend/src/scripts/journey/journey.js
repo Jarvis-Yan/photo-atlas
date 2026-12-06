@@ -8,7 +8,16 @@ export function setupJourney({imageURL,openPhoto,translatePlace}) {
   const toolbarSlot=document.createComment('original filter controls'),chipsSlot=document.createComment('original selection');
   toolbar.before(toolbarSlot);chips.before(chipsSlot);
   const dialog=$('j-dialog'),range=$('j-range'),arc=document.querySelector('.j-arc');
-  const {cover:coverId,poster}=document.querySelector('.journey').dataset;
+  const {cover:coverId,poster,coverTitle,coverDate,coverPlace}=document.querySelector('.journey').dataset;
+  if (poster && !location.search) {
+    const image = $('j-image');
+    image.src = poster;
+    image.alt = coverTitle;
+    image.dataset.id = coverId;
+    $('j-date').textContent = coverDate;
+    $('j-place').textContent = coverPlace;
+    $('j-title').textContent = coverTitle;
+  }
   let ordered=[],list=[],index=0,first=true,ready=false;
   const date=p=>p?.captured?.value||'';
   const label=p=>p?.geo?.label||ui('地点待补充');

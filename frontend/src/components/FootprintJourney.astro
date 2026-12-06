@@ -8,8 +8,7 @@ interface Props {
 const {locale = 'zh-CN', cover} = Astro.props;
 const ui = (text: string) => label(text, locale);
 ---
-<script is:inline>document.body.dataset.journey = 'on';</script>
-<section class="journey" data-cover={cover?.id} data-poster={cover?.src} aria-label={ui("摄影足迹")}>
+<section class="journey" data-cover={cover?.id} data-poster={cover?.src} data-cover-title={cover?.title} data-cover-place={cover?.place} data-cover-date={cover?.date} aria-label={ui("摄影足迹")}>
   <div class="j-stage">
     <section class="j-cartography" aria-label={ui("旅行路线地图")}>
       <div class="j-map-header"><header class="j-heading"><h1>{ui("摄影足迹")}</h1><p id="j-stats">{ui("正在读取作品…")}</p></header>
@@ -40,15 +39,3 @@ const ui = (text: string) => label(text, locale);
 <button id="j-back" hidden>{ui("返回路线")}</button>
 
 <dialog id="j-dialog"><div class="j-dialog-head"><h2>{ui("筛选足迹")}</h2><button id="j-close">{ui("完成")}</button></div><div id="j-fields"></div><p id="j-filter-count"></p></dialog>
-
-{cover && <script define:vars={{cover}}>
-  if (!location.search) {
-    const image = document.getElementById('j-image');
-    image.src = cover.src;
-    image.alt = cover.title;
-    image.dataset.id = cover.id;
-    document.getElementById('j-date').textContent = cover.date;
-    document.getElementById('j-place').textContent = cover.place;
-    document.getElementById('j-title').textContent = cover.title;
-  }
-</script>}

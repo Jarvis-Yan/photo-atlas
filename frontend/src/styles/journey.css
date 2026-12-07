@@ -396,8 +396,7 @@ html[data-theme=dark] .j-hero .j-arc button{color:#07090b}
   .j-map-header,.j-map-window,.j-hero,.j-timeline,.j-map-navigation{grid-column:1}
   .j-map-header{grid-row:1;align-self:start;z-index:1;padding-top:6px}
   .j-map-window{grid-row:1}
-  .j-hero{grid-row:2;margin-block:0}
-  .j-photo-caption .j-caption{padding-inline-start:max(var(--photo-text-inset),calc(38.2vw - var(--date-lane)))}
+  .j-hero{grid-row:2;margin-block:0;margin-left:max(env(safe-area-inset-left),calc(38.2% - var(--date-lane)));overflow:clip}
   .j-map-navigation{grid-row:3;justify-self:stretch;width:auto;justify-content:space-between}
   .j-timeline{grid-row:4}
 }

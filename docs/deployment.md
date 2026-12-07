@@ -34,3 +34,5 @@ PYTHONPATH=backend .venv/bin/python -m uvicorn app.main:create_app --factory --e
 ## 小程序更新
 
 后端先上线兼容接口，再分别更新网页和小程序。小程序有审核和客户端更新周期；公开接口变更应保留旧字段和旧路径，或者提供并行的新版本。源码 tag 可以共同标记一次产品版本，实际网页部署与微信发布状态分别记录。
+
+使用 2026 年 11 月公开版的站点可直接使用 [README 的版本升级步骤](../README.md#从-11-月安装的版本直接升级)。升级包内含预构建网页，默认安装位置为 `frontend/dist`。

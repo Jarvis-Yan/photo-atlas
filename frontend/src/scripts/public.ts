@@ -3,12 +3,11 @@ import {photoFacts} from './photo-flip';
 import {contactDestination} from './collection-details';
 import {progressiveMarkup} from './progressive-markup';
 import {PreviewLoader} from './preview-loader';
-import {api,escaped,notice,errorText,initTheme,type Photo,type Album,type Post,type Catalog} from './api';
+import {api,escaped,notice,errorText,type Photo,type Album,type Post,type Catalog} from './api';
 import {viewerImage} from './viewer-image';
 import {viewerKeyStep} from './viewer-navigation';
 import {restoreViewerPhoto} from './viewer-return';
 import {publicNavigation} from './public-navigation';
-initTheme();
 const page=document.body.dataset.page||'home';
 if(page!=='footprints'&&page!=='albums'){
  const root=document.getElementById('public-main')!;const loader=new PreviewLoader(root,4,2,{selector:'img[data-preview-src]:not([data-preview-owner=cover])'});let queued=false;

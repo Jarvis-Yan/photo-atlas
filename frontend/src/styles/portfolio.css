@@ -116,3 +116,16 @@ body[data-page=photos] .print-notes .button::before,body[data-page=photos] .prin
   body[data-page=photos] .print-notes { grid-template-columns:1fr; padding-top:20px; }
   body[data-page=photos] .print-heading h1 { margin-top:4px; }
 }
+
+@media (max-width:734px) {
+  body[data-page]:not([data-page="admin"]) .site-shell > .site-header.glass {
+    display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;
+    gap:4px;min-height:0;padding-block:max(2px,env(safe-area-inset-top)) 2px;
+  }
+  body[data-page] .site-header .brand {min-height:44px;gap:5px;font-size:1rem}
+  body[data-page] .site-header nav {width:auto;order:0;align-self:stretch;align-items:stretch}
+  body[data-page] .site-header nav a {min-width:0;min-height:36px;padding:2px 3px;font-size:.8125rem;white-space:nowrap}
+}
+@media (max-width:380px) {
+  body[data-page] .site-header .brand {min-width:40px;justify-content:center;font-size:0;gap:0}
+}

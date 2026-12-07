@@ -1,5 +1,7 @@
 """Install the packaged release into a stopped, standard Photo Atlas installation."""
 import argparse
+import hashlib
+import json
 import os
 from pathlib import Path
 import shutil
@@ -27,6 +29,14 @@ def install(site, package, check_only, temp):
             '请选择 Photo Atlas 安装根目录。')
     require(not dist.is_symlink(), '自定义 dist 链接请按 README 从源码升级。')
     require((package / 'dist/index.html').is_file() and bundle.is_file(), '请先完整解压升级包。')
+    hashes = json.loads((package / 'dist-sha256.json').read_text(encoding='utf-8'))
+    def matches(directory):
+        return all((directory / name).is_file() and
+                   hashlib.sha256((directory / name).read_bytes()).hexdigest() == expected
+                   for name, expected in hashes.items())
+
+    files = {p.relative_to(package / 'dist').as_posix() for p in (package / 'dist').rglob('*') if p.is_file()}
+    require(files == set(hashes) and matches(package / 'dist'), '网页文件校验失败，请重新解压完整升级包。')
     mirror = temp / 'source'
     git('clone', '--quiet', '--no-checkout', str(bundle), str(mirror), cwd=temp)
     target = git('rev-parse', TAG + '^{commit}', cwd=mirror).stdout.strip()
@@ -53,6 +63,9 @@ def install(site, package, check_only, temp):
     print(f'检查通过 {old[:7]} → {TAG}', flush=True)
     if check_only:
         return
+    if managed and old == target and matches(dist):
+        print('已安装此版本。')
+        return
 
     # Stage the finished site before updating source. Keep old hashed assets
     # available to visitors who already opened a page before the restart.
@@ -66,7 +79,10 @@ def install(site, package, check_only, temp):
         if not managed:
             git('remote', 'set-url', 'origin', ORIGIN, cwd=mirror)
             # Move only Git metadata. The index already describes the old ZIP.
-            shutil.copytree(mirror / '.git', site / '.git')
+            with tempfile.TemporaryDirectory(prefix='.upgrade-git-', dir=site) as local:
+                metadata = Path(local) / 'metadata'
+                shutil.copytree(mirror / '.git', metadata)
+                metadata.rename(site / '.git')
         else:
             git('fetch', '--no-tags', str(bundle), 'tag', TAG, cwd=site)
         git('merge', '--ff-only', '--no-overwrite-ignore', target, cwd=site)
